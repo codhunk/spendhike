@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../models/app_models.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
@@ -111,8 +112,8 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
   }
 
   @override
-  @override
   Widget build(BuildContext context) {
+    final isCompact = ResponsiveUtils.isCompact(context);
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, _) {
@@ -122,29 +123,13 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
           appBar: _buildAppBar(),
           body: Stack(
             children: [
-              Positioned(
-                top: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: colors.isDark ? 0.06 : 0.2,
-                    child: Container(
-                      width: 500,
-                      height: 500,
-                      decoration: const BoxDecoration(
-                        image: DecorationImage(
-                          image: NetworkImage(
-                              'https://lh3.googleusercontent.com/aida-public/AB6AXuAyzLTGsiBA-vRcd7qT0r0KaIIV8Yx_JqZR7s_eeLYNLtkUdLZfXy-bYSQ4z8kblJvf_hhMgjMMnT5bdM7Qqedieu7s--_7bP8dC7e6hZtrj6FGgEbEZd9i70KOSl2gGJbRRS2HiL18W0oKAHda7xsbwwC_HRoR-20DWBIBnDOcgnsbv5hI1S0KB5dPzf_1iy7QNuVobsEABHqfDp_WSsgkiZggSF86g53YKowAmU_Cfn6i-vaVi6VZ'),
-                          fit: BoxFit.contain,
-                          alignment: Alignment.topRight,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               SingleChildScrollView(
-                padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+                padding: EdgeInsets.only(
+                  left: isCompact ? 12 : 16,
+                  right: isCompact ? 12 : 16,
+                  top: 16,
+                  bottom: 120,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
@@ -152,9 +137,9 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildAmountSection(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         _buildSegmentedControl(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         _buildFormFields(),
                         const SizedBox(height: 24),
                       ],
@@ -172,6 +157,7 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
 
   PreferredSizeWidget _buildAppBar() {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
     return AppBar(
       backgroundColor: colors.surface,
       elevation: 0,
@@ -186,23 +172,24 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
       ),
       title: Text(
         _tr('New Transaction'),
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: colors.textPrimary),
+        style: TextStyle(
+          fontSize: isCompact ? 17 : 20,
+          fontWeight: FontWeight.bold,
+          color: colors.textPrimary,
+        ),
       ),
       actions: [
         const ThemeSwitcherButton(),
         const LanguageSwitcherButton(),
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: SpendHikeIcon(
-            size: 28,
-            walletColor: colors.textPrimary,
-            arrowColor: colors.primary,
+        if (!isCompact)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SpendHikeIcon(
+              size: 28,
+              walletColor: colors.textPrimary,
+              arrowColor: colors.primary,
+            ),
           ),
-        ),
-        IconButton(
-          icon: Icon(Icons.notifications_outlined, color: colors.textSecondary),
-          onPressed: () {},
-        ),
         const SizedBox(width: 8),
       ],
     );
@@ -210,16 +197,17 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
 
   Widget _buildAmountSection() {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
       decoration: BoxDecoration(
-        color: colors.isDark ? colors.surface : const Color(0xFF1A2B3C),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.isDark ? colors.border : Colors.transparent),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
@@ -230,8 +218,8 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
             _tr('ENTER AMOUNT'),
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.isDark ? colors.textMuted : const Color(0xFF8192A7),
+              fontWeight: FontWeight.w700,
+              color: colors.primary,
               letterSpacing: 1.5,
             ),
           ),
@@ -242,29 +230,31 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
               Text(
                 '₹',
                 style: TextStyle(
-                  fontSize: 40,
+                  fontSize: isCompact ? 32 : 40,
                   fontWeight: FontWeight.bold,
-                  color: colors.isDark ? colors.textMuted : const Color(0xFF8192A7),
+                  color: colors.primary,
                 ),
               ),
               const SizedBox(width: 8),
-              SizedBox(
-                width: 200,
-                child: TextField(
-                  controller: _amountController,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 40,
-                    fontWeight: FontWeight.bold,
-                    color: colors.isDark ? colors.textPrimary : Colors.white,
-                  ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    hintText: '0.00',
-                    hintStyle: TextStyle(
-                      color: (colors.isDark ? colors.textMuted : const Color(0xFF8192A7)).withValues(alpha: 0.5),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240),
+                  child: TextField(
+                    controller: _amountController,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isCompact ? 32 : 40,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: '0.00',
+                      hintStyle: TextStyle(
+                        color: colors.textMuted.withValues(alpha: 0.5),
+                      ),
                     ),
                   ),
                 ),
@@ -505,12 +495,13 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
   Widget _buildCategoryChip(String title, IconData icon) {
     final colors = AppTheme.of(context);
     final isSelected = _selectedCategory == title;
-    final activeBg = colors.isDark ? colors.primary : const Color(0xFF041627);
+    final activeBg = colors.primary;
+    final isCompact = ResponsiveUtils.isCompact(context);
     return GestureDetector(
       onTap: () => setState(() => _selectedCategory = title),
       child: Container(
-        width: 100,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        width: isCompact ? 88 : 100,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
           color: isSelected ? activeBg : colors.surface,
           border: Border.all(
@@ -520,11 +511,13 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
         child: Column(
           children: [
             Icon(icon,
-                size: 24,
+                size: 22,
                 color: isSelected ? Colors.white : colors.textSecondary),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               _tr(title),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -704,13 +697,13 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
         child: Column(
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                color: colors.isDark ? colors.surfaceSubtle : const Color(0xFF1A2B3C),
+                color: colors.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: colors.isDark ? colors.textPrimary : const Color(0xFF8192A7), size: 32),
+              child: Icon(icon, color: colors.primary, size: 26),
             ),
             const SizedBox(height: 12),
             Text(title,
@@ -838,13 +831,13 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
             child: ElevatedButton(
               onPressed: _showSaveConfirmation,
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.isDark ? colors.primary : const Color(0xFF041627),
+                backgroundColor: colors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 20),
+                padding: const EdgeInsets.symmetric(vertical: 18),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                elevation: 8,
+                elevation: 4,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,

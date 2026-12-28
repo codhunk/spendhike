@@ -58,7 +58,8 @@ class UserModel {
       role: json['role'] ?? 'User',
       biometricEnabled: json['biometricEnabled'] ?? true,
       pinEnabled: json['pinEnabled'] ?? true,
-      passcodeConfigured: json['passcodeConfigured'] ?? json['pinEnabled'] ?? false,
+      passcodeConfigured:
+          json['passcodeConfigured'] ?? json['pinEnabled'] ?? false,
       darkMode: json['darkMode'] ?? false,
       lastSync: json['lastSync'] ?? 'Live Server Connected',
     );
@@ -106,26 +107,25 @@ class UserModel {
     );
   }
 
-
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'email': email,
-        'mobile': mobile,
-        'company': company,
-        'gst': gst,
-        'address': address,
-        'avatarUrl': avatarUrl,
-        'plan': plan,
-        'verified': verified,
-        'currency': currency,
-        'language': language,
-        'role': role,
-        'biometricEnabled': biometricEnabled,
-        'pinEnabled': pinEnabled,
-        'darkMode': darkMode,
-        'lastSync': lastSync,
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    'mobile': mobile,
+    'company': company,
+    'gst': gst,
+    'address': address,
+    'avatarUrl': avatarUrl,
+    'plan': plan,
+    'verified': verified,
+    'currency': currency,
+    'language': language,
+    'role': role,
+    'biometricEnabled': biometricEnabled,
+    'pinEnabled': pinEnabled,
+    'darkMode': darkMode,
+    'lastSync': lastSync,
+  };
 }
 
 class MemberModel {
@@ -177,10 +177,10 @@ class MemberModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'initials': initials,
-      };
+    'id': id,
+    'name': name,
+    'initials': initials,
+  };
 }
 
 class GroupModel {
@@ -210,8 +210,9 @@ class GroupModel {
 
   factory GroupModel.fromJson(Map<String, dynamic> json) {
     var rawMembers = json['members'] as List? ?? [];
-    List<MemberModel> memberList =
-        rawMembers.map((m) => MemberModel.fromJson(Map<String, dynamic>.from(m))).toList();
+    List<MemberModel> memberList = rawMembers
+        .map((m) => MemberModel.fromJson(Map<String, dynamic>.from(m)))
+        .toList();
 
     final title = json['name'] ?? json['title'] ?? '';
     final id = json['_id'] ?? json['id'] ?? '';
@@ -222,15 +223,11 @@ class GroupModel {
     } else if (json['numericBalance'] != null) {
       numBal = (json['numericBalance'] as num).toDouble();
     }
-    final formattedBalance = numBal >= 0
-        ? '₹${numBal.toStringAsFixed(2)}'
-        : '-₹${numBal.abs().toStringAsFixed(2)}';
-
     return GroupModel(
       id: id,
       title: title,
       transactionsCount: json['transactionsCount'] ?? 'Active Ledger',
-      balance: json['balance']?.toString() ?? formattedBalance,
+      balance: formatCompactCurrency(json['balance'] ?? numBal),
       numericBalance: numBal,
       status: json['status'] ?? 'Active',
       icon: json['icon'] ?? 'construction',
@@ -262,15 +259,39 @@ class DashboardModel {
   });
 
   factory DashboardModel.fromJson(Map<String, dynamic> json) {
+    final activeSites = List<Map<String, dynamic>>.from(
+      json['activeSites'] ?? [],
+    );
+    final recentActivities = List<Map<String, dynamic>>.from(
+      json['recentActivities'] ?? [],
+    );
+
     return DashboardModel(
-      totalBalance: json['totalBalance'] ?? '₹0.00',
+      totalBalance: formatCompactCurrency(json['totalBalance'] ?? 0),
       income: formatCompactCurrency(json['income'], prefix: '+'),
       debit: formatCompactCurrency(json['debit'], prefix: '-'),
       credit: formatCompactCurrency(json['credit'], prefix: '-'),
       weeklyTrend: json['weeklyTrend'] ?? '+0.0%',
       pendingTasks: json['pendingTasks'] ?? (json['activeGroupsCount'] ?? 0),
-      activeSites: List<Map<String, dynamic>>.from(json['activeSites'] ?? []),
-      recentActivities: List<Map<String, dynamic>>.from(json['recentActivities'] ?? []),
+      activeSites: activeSites.map((site) {
+        final amount = site['amount'];
+        return amount == null
+            ? site
+            : {...site, 'amount': formatCompactCurrency(amount)};
+      }).toList(),
+      recentActivities: recentActivities.map((activity) {
+        final amount = activity['amount'];
+        if (amount == null) return activity;
+
+        final type = activity['type']?.toString().toUpperCase();
+        final prefix = type == 'RECEIVED'
+            ? '+'
+            : (type == 'DEBIT' || type == 'CREDIT' ? '-' : '');
+        return {
+          ...activity,
+          'amount': formatCompactCurrency(amount, prefix: prefix),
+        };
+      }).toList(),
     );
   }
 }
@@ -301,7 +322,9 @@ class ReportModel {
       incomeTrend: json['incomeTrend'] ?? '+0.0% from last month',
       expenseTrend: json['expenseTrend'] ?? '-0.0% from last month',
       categories: List<Map<String, dynamic>>.from(json['categories'] ?? []),
-      transactionBreakdown: List<Map<String, dynamic>>.from(json['transactionBreakdown'] ?? []),
+      transactionBreakdown: List<Map<String, dynamic>>.from(
+        json['transactionBreakdown'] ?? [],
+      ),
       forecast: Map<String, dynamic>.from(json['forecast'] ?? {}),
     );
   }
@@ -345,45 +368,75 @@ class InvitationModel {
   }
 }
 
-String formatCompactCurrency(dynamic amountVal, {String prefix = ''}) {
-  if (amountVal == null) return '$prefix₹0.00K';
-
-  double valNum = 0.0;
-  if (amountVal is double) {
-    valNum = amountVal;
-  } else if (amountVal is int) {
-    valNum = amountVal.toDouble();
-  } else if (amountVal != null) {
-    final str = amountVal.toString().trim();
-    if (str.isEmpty) return '$prefix₹0.00K';
-
-    // If the string is already formatted with a compact suffix (K, M, B, T), preserve it!
-    if (RegExp(r'[KMBT]$').hasMatch(str)) {
-      if (prefix.isNotEmpty && !str.startsWith('+') && !str.startsWith('-')) {
-        return '$prefix$str';
-      }
-      return str;
-    }
-
-    final cleaned = str.replaceAll(RegExp(r'[^0-9.]'), '');
-    valNum = double.tryParse(cleaned) ?? 0.0;
-    if (str.startsWith('-')) valNum = -valNum;
+String formatCompactNumber(num value) {
+  final absValue = value.abs();
+  if (!value.isFinite || absValue < 1000) {
+    return value.toStringAsFixed(2);
   }
+  final sign = value < 0 ? '-' : '';
 
-  final abs = valNum.abs();
-  final sign = valNum < 0 ? '-' : prefix;
-  String formatted = '';
-
-  if (abs >= 1e12) {
-    formatted = '${(abs / 1e12).toStringAsFixed(2)}T';
-  } else if (abs >= 1e9) {
-    formatted = '${(abs / 1e9).toStringAsFixed(2)}B';
-  } else if (abs >= 1e6) {
-    formatted = '${(abs / 1e6).toStringAsFixed(2)}M';
+  late final double divisor;
+  late final String suffix;
+  if (absValue >= 1e12) {
+    divisor = 1e12;
+    suffix = 'T';
+  } else if (absValue >= 1e9) {
+    divisor = 1e9;
+    suffix = 'B';
+  } else if (absValue >= 1e6) {
+    divisor = 1e6;
+    suffix = 'M';
   } else {
-    // ALWAYS retain K suffix with 2 decimal places!
-    formatted = '${(abs / 1e3).toStringAsFixed(2)}K';
+    divisor = 1e3;
+    suffix = 'K';
   }
 
-  return '$sign₹$formatted';
+  final compactValue = absValue / divisor;
+  if (suffix == 'K' && compactValue >= 999.995) return '${sign}1M';
+
+  final decimalPlaces = compactValue >= 100 ? 0 : 2;
+  var formatted = compactValue.toStringAsFixed(decimalPlaces);
+  if (formatted.contains('.')) {
+    formatted = formatted
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+  return '$sign$formatted$suffix';
+}
+
+String formatCompactCurrency(dynamic amountVal, {String prefix = ''}) {
+  if (amountVal == null) return '$prefix₹0.00';
+
+  if (amountVal is num) {
+    if (!amountVal.isFinite) return '$prefix₹$amountVal';
+    final sign = amountVal < 0 ? '-' : prefix;
+    return '$sign₹${formatCompactNumber(amountVal.abs())}';
+  }
+
+  final raw = amountVal.toString().trim();
+  if (raw.isEmpty) return '$prefix₹0.00';
+
+  final compactMatch = RegExp(
+    r'^([+-]?)\s*₹?\s*([\d,]+(?:\.\d+)?)\s*([KMBT])$',
+    caseSensitive: false,
+  ).firstMatch(raw);
+  if (compactMatch != null) {
+    final sign = compactMatch.group(1);
+    final displayedSign = sign!.isNotEmpty ? sign : prefix;
+    final compactValue = compactMatch.group(2)!.replaceAll(',', '');
+    final suffix = compactMatch.group(3)!.toUpperCase();
+    final parsedCompactValue = double.parse(compactValue);
+    if (suffix == 'K' && parsedCompactValue < 1) {
+      return '$displayedSign₹${formatCompactNumber(parsedCompactValue * 1000)}';
+    }
+    return '$displayedSign₹$compactValue$suffix';
+  }
+
+  final cleaned = raw.replaceAll(',', '').replaceAll(RegExp(r'[^0-9.\-]'), '');
+  final value = double.tryParse(cleaned);
+  if (value == null || !value.isFinite) return raw;
+
+  final isNegative = value < 0 || raw.startsWith('-');
+  final sign = isNegative ? '-' : (raw.startsWith('+') ? '+' : prefix);
+  return '$sign₹${formatCompactNumber(value.abs())}';
 }

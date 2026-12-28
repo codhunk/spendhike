@@ -54,7 +54,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final groups = await ApiService.getGroups();
     GroupModel? matchedGroup;
     for (final g in groups) {
-      if (g.title.toLowerCase().trim() == widget.groupName.toLowerCase().trim()) {
+      if (g.title.toLowerCase().trim() ==
+          widget.groupName.toLowerCase().trim()) {
         matchedGroup = g;
         break;
       }
@@ -65,10 +66,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       projectId: targetGroupId.isNotEmpty ? targetGroupId : null,
     );
 
-    return {
-      'group': matchedGroup,
-      'transactions': transactions,
-    };
+    return {'group': matchedGroup, 'transactions': transactions};
   }
 
   @override
@@ -81,58 +79,66 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         appBar: _buildAppBar(context),
         body: FutureBuilder<Map<String, dynamic>>(
           future: _dataFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: colors.primary),
-            );
-          }
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return Center(
+                child: CircularProgressIndicator(color: colors.primary),
+              );
+            }
 
-          final group = snapshot.data?['group'] as GroupModel?;
-          final rawTransactions = (snapshot.data?['transactions'] as List?) ?? [];
+            final group = snapshot.data?['group'] as GroupModel?;
+            final rawTransactions =
+                (snapshot.data?['transactions'] as List?) ?? [];
 
-          // Filter transactions matching Received/Spent filter
-          final filterKey = _activeFilter == 'Received'
-              ? ResponsiveUtils.filterReceived
-              : (_activeFilter == 'Spent'
-                  ? ResponsiveUtils.filterSpent
-                  : ResponsiveUtils.filterAll);
+            // Filter transactions matching Received/Spent filter
+            final filterKey = _activeFilter == 'Received'
+                ? ResponsiveUtils.filterReceived
+                : (_activeFilter == 'Spent'
+                      ? ResponsiveUtils.filterSpent
+                      : ResponsiveUtils.filterAll);
 
-          final transactions = rawTransactions.where((t) {
-            final amt = (t['amount'] ?? '').toString();
-            final type = (t['type'] ?? '').toString();
-            return ResponsiveUtils.matchesFilter(
-              filter: filterKey,
-              amountText: amt,
-              type: type,
-            );
-          }).toList();
+            final transactions = rawTransactions.where((t) {
+              final amt = (t['amount'] ?? '').toString();
+              final type = (t['type'] ?? '').toString();
+              return ResponsiveUtils.matchesFilter(
+                filter: filterKey,
+                amountText: amt,
+                type: type,
+              );
+            }).toList();
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildBalanceSummary(context, group, transactions.length),
-                    const SizedBox(height: 16),
-                    _buildFilterBar(),
-                    const SizedBox(height: 16),
-                    _buildTransactionHistory(transactions),
-                  ],
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: 120,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildBalanceSummary(context, group, transactions.length),
+                      const SizedBox(height: 16),
+                      _buildFilterBar(),
+                      const SizedBox(height: 16),
+                      _buildTransactionHistory(transactions),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
         floatingActionButton: FloatingActionButton(
           onPressed: () async {
             await Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const NewTransactionScreen()),
+              MaterialPageRoute(
+                builder: (context) => const NewTransactionScreen(),
+              ),
             );
             _refreshData();
           },
@@ -146,10 +152,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     final colors = AppTheme.of(context);
-    final initials = widget.groupName.isNotEmpty ? widget.groupName.substring(0, 1).toUpperCase() : 'G';
+    final initials = widget.groupName.isNotEmpty
+        ? widget.groupName.substring(0, 1).toUpperCase()
+        : 'G';
 
     return AppBar(
-      backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
+      backgroundColor:
+          Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
@@ -182,7 +191,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           alignment: Alignment.center,
           child: Text(
             initials,
-            style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+            style: TextStyle(
+              color: colors.primary,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
           ),
         ),
       ],
@@ -193,105 +206,163 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
   }
 
-  Widget _buildBalanceSummary(BuildContext context, GroupModel? group, int totalTxCount) {
+  Widget _buildBalanceSummary(
+    BuildContext context,
+    GroupModel? group,
+    int totalTxCount,
+  ) {
     final colors = AppTheme.of(context);
-    final isDesktop = MediaQuery.of(context).size.width > 768;
+    final isDesktop = ResponsiveUtils.isTabletOrWide(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
     final balanceText = group?.balance ?? '₹0.00';
 
-    return Flex(
-      direction: isDesktop ? Axis.horizontal : Axis.vertical,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: isDesktop ? 2 : 0,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: colors.isDark ? colors.surface : const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colors.isDark ? colors.border : const Color(0xFF334155)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _tr('REMAINING BALANCE'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.isDark ? colors.textMuted : const Color(0xFF94A3B8),
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      balanceText,
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: colors.isDark ? colors.primary : Colors.white,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Icon(Icons.account_balance_wallet,
-                        color: colors.isDark ? colors.textMuted : const Color(0xFF94A3B8),
-                        size: 16),
-                    const SizedBox(width: 8),
-                    Text(
-                      group != null ? '${_tr('Status')}: ${_tr(group.status)}' : _tr('Real-time Live Sync'),
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: colors.isDark ? colors.textMuted : const Color(0xFFCBD5E1)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+    final balanceCard = Container(
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: colors.isDark
+              ? const [Color(0xFF0F172A), Color(0xFF1E293B)]
+              : const [Color(0xFF0453CD), Color(0xFF1D4ED8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        SizedBox(width: isDesktop ? 16 : 0, height: isDesktop ? 0 : 16),
-        Expanded(
-          flex: isDesktop ? 1 : 0,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colors.border),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_tr('PROJECT LEDGER'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textSecondary)),
-                const SizedBox(height: 4),
-                Text(
-                  widget.groupName,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withValues(alpha: colors.isDark ? 0.1 : 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr('REMAINING BALANCE'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  balanceText,
+                  style: TextStyle(
+                    fontSize: isCompact ? 28 : 36,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet,
+                color: Colors.white.withValues(alpha: 0.8),
+                size: 16,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  group != null
+                      ? '${_tr('Status')}: ${_tr(group.status)}'
+                      : _tr('Real-time Live Sync'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
                 ),
-                Divider(height: 24, color: colors.border),
-                Text(_tr('TOTAL TRANSACTIONS'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textSecondary)),
-                const SizedBox(height: 4),
-                Text(
-                  '$totalTxCount',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: colors.primary),
-                ),
-              ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final statsCard = Container(
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _tr('PROJECT LEDGER'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.textSecondary,
             ),
           ),
+          const SizedBox(height: 4),
+          Text(
+            widget.groupName,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Divider(height: 24, color: colors.border),
+          Text(
+            _tr('TOTAL TRANSACTIONS'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$totalTxCount',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isDesktop) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 2, child: balanceCard),
+            const SizedBox(width: 16),
+            Expanded(flex: 1, child: statsCard),
+          ],
         ),
-      ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [balanceCard, const SizedBox(height: 16), statsCard],
     );
   }
 
@@ -354,7 +425,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         child: Center(
           child: Column(
             children: [
-              Icon(Icons.receipt_long_outlined, size: 48, color: colors.textMuted),
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 48,
+                color: colors.textMuted,
+              ),
               const SizedBox(height: 12),
               Text(
                 _tr('No transactions found for this filter.'),
@@ -371,7 +446,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       children: [
         Text(
           _tr('Transaction History (Tap to Edit)'),
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
         ),
         const SizedBox(height: 12),
         Container(
@@ -386,7 +465,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               return Column(
                 children: [
                   _buildDynamicTransactionItem(item),
-                  if (index < transactions.length - 1) Divider(height: 1, color: colors.border),
+                  if (index < transactions.length - 1)
+                    Divider(height: 1, color: colors.border),
                 ],
               );
             }),
@@ -402,16 +482,26 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final category = item['category'] ?? 'OTHER';
     final type = (item['type'] ?? '').toString().toUpperCase();
     final isReceived = type == 'RECEIVED';
-    final amountVal = (item['amount'] is num) ? (item['amount'] as num).toDouble() : 0.0;
+    final amountVal = (item['amount'] is num)
+        ? (item['amount'] as num).toDouble()
+        : 0.0;
 
-    final amountStr = isReceived ? '+ ₹${amountVal.toStringAsFixed(2)}' : '- ₹${amountVal.toStringAsFixed(2)}';
+    final amountStr = formatCompactCurrency(
+      amountVal,
+      prefix: isReceived ? '+ ' : '- ',
+    );
     final amountColor = isReceived ? colors.success : colors.error;
-    final iconBg = isReceived ? colors.success.withValues(alpha: 0.12) : colors.error.withValues(alpha: 0.12);
+    final iconBg = isReceived
+        ? colors.success.withValues(alpha: 0.12)
+        : colors.error.withValues(alpha: 0.12);
     final iconColor = isReceived ? colors.success : colors.error;
     final iconData = isReceived ? Icons.download : Icons.outbound;
 
     final dateStr = item['createdAt'] != null
-        ? DateTime.tryParse(item['createdAt'].toString())?.toLocal().toString().split('.')[0] ?? ''
+        ? DateTime.tryParse(
+                item['createdAt'].toString(),
+              )?.toLocal().toString().split('.')[0] ??
+              ''
         : '';
 
     return InkWell(
@@ -434,14 +524,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 children: [
                   Text(
                     title.toString(),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       Text(
                         category.toString(),
-                        style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colors.textSecondary,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Icon(Icons.edit, size: 14, color: colors.primary),
@@ -455,7 +552,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               children: [
                 Text(
                   amountStr,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: amountColor),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: amountColor,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -473,8 +574,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void _showEditTransactionSheet(Map<String, dynamic> item) {
     final colors = AppTheme.of(context);
     final txId = item['_id'] ?? item['id'] ?? '';
-    final currentAmount = (item['amount'] != null) ? item['amount'].toString() : '';
-    final currentType = (item['type'] ?? '').toString().toUpperCase() == 'RECEIVED' ? 'Received' : 'Spent';
+    final currentAmount = (item['amount'] != null)
+        ? item['amount'].toString()
+        : '';
+    final currentType =
+        (item['type'] ?? '').toString().toUpperCase() == 'RECEIVED'
+        ? 'Received'
+        : 'Spent';
     final currentCategory = item['category'] ?? 'Labour';
     final currentMethod = item['paymentMethod'] ?? 'Cash';
     final currentNotes = item['description'] ?? '';
@@ -493,12 +599,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
+        builder: (context, setModalState) => SingleChildScrollView(
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
             top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+            bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -509,7 +615,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 children: [
                   Text(
                     _tr('Edit Transaction (Author)'),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
                   ),
                   IconButton(
                     icon: Icon(Icons.close, color: colors.textSecondary),
@@ -556,9 +666,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   labelText: _tr('Amount (₹)'),
                   labelStyle: TextStyle(color: colors.textSecondary),
                   prefixIcon: Icon(Icons.currency_rupee, color: colors.primary),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 2)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.primary, width: 2),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -567,19 +686,43 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               DropdownButtonFormField<String>(
                 dropdownColor: colors.surface,
                 style: TextStyle(color: colors.textPrimary),
-                value: ['Labour', 'Material', 'Fuel', 'Equipment', 'Other'].contains(selectedCategory)
+                value:
+                    [
+                      'Labour',
+                      'Material',
+                      'Fuel',
+                      'Equipment',
+                      'Other',
+                    ].contains(selectedCategory)
                     ? selectedCategory
                     : 'Labour',
                 decoration: InputDecoration(
                   labelText: _tr('Category'),
                   labelStyle: TextStyle(color: colors.textSecondary),
                   prefixIcon: Icon(Icons.category, color: colors.primary),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 2)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.primary, width: 2),
+                  ),
                 ),
                 items: ['Labour', 'Material', 'Fuel', 'Equipment', 'Other']
-                    .map((c) => DropdownMenuItem(value: c, child: Text(_tr(c), style: TextStyle(color: colors.textPrimary))))
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(
+                          _tr(c),
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setModalState(() => selectedCategory = val);
@@ -591,19 +734,42 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               DropdownButtonFormField<String>(
                 dropdownColor: colors.surface,
                 style: TextStyle(color: colors.textPrimary),
-                value: ['Cash', 'UPI', 'Bank Transfer', 'Cheque'].contains(selectedMethod)
+                value:
+                    [
+                      'Cash',
+                      'UPI',
+                      'Bank Transfer',
+                      'Cheque',
+                    ].contains(selectedMethod)
                     ? selectedMethod
                     : 'Cash',
                 decoration: InputDecoration(
                   labelText: _tr('Payment Method'),
                   labelStyle: TextStyle(color: colors.textSecondary),
                   prefixIcon: Icon(Icons.payments, color: colors.primary),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 2)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.primary, width: 2),
+                  ),
                 ),
                 items: ['Cash', 'UPI', 'Bank Transfer', 'Cheque']
-                    .map((m) => DropdownMenuItem(value: m, child: Text(_tr(m), style: TextStyle(color: colors.textPrimary))))
+                    .map(
+                      (m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(
+                          _tr(m),
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setModalState(() => selectedMethod = val);
@@ -619,9 +785,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   labelText: _tr('Notes / Description'),
                   labelStyle: TextStyle(color: colors.textSecondary),
                   prefixIcon: Icon(Icons.notes, color: colors.primary),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 2)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: colors.primary, width: 2),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -645,8 +820,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
                     messenger.showSnackBar(
                       SnackBar(
-                        content: Text(_tr(res['message'] ?? 'Transaction updated')),
-                        backgroundColor: res['success'] == true ? colors.success : colors.error,
+                        content: Text(
+                          _tr(res['message'] ?? 'Transaction updated'),
+                        ),
+                        backgroundColor: res['success'] == true
+                            ? colors.success
+                            : colors.error,
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -656,9 +835,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     backgroundColor: colors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  child: Text(_tr('Save Changes'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    _tr('Save Changes'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ],

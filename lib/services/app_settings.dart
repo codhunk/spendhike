@@ -12,7 +12,7 @@ class AppSettings extends ChangeNotifier {
   static const String _keyThemeMode = 'spendhike_app_theme_mode';
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
   AppLanguage _language = AppLanguage.english;
 
   ThemeMode get themeMode => _themeMode;
@@ -51,18 +51,18 @@ class AppSettings extends ChangeNotifier {
       if (savedTheme != null && savedTheme.isNotEmpty) {
         if (savedTheme == 'dark') {
           _themeMode = ThemeMode.dark;
-        } else if (savedTheme == 'light') {
-          _themeMode = ThemeMode.light;
-        } else {
+        } else if (savedTheme == 'system') {
           _themeMode = ThemeMode.system;
+        } else {
+          _themeMode = ThemeMode.light;
         }
       } else {
-        // Default to system
-        _themeMode = ThemeMode.system;
+        // Default to light for crisp, fast UI
+        _themeMode = ThemeMode.light;
       }
     } catch (e) {
       debugPrint('[AppSettings] Could not load persisted theme: $e');
-      _themeMode = ThemeMode.system;
+      _themeMode = ThemeMode.light;
     }
 
     notifyListeners();

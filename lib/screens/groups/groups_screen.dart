@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/responsive_utils.dart';
 import '../../models/app_models.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
@@ -316,30 +317,30 @@ class _GroupsScreenState extends State<GroupsScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 48),
                             child: Column(
                               children: [
-                                const Icon(Icons.folder_open,
-                                    size: 64, color: Color(0xFF74777D)),
+                                Icon(Icons.folder_open,
+                                    size: 64, color: AppTheme.of(context).textMuted),
                                 const SizedBox(height: 16),
                                 Text(
                                   _tr('No Project Groups Found'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF041627)),
+                                      color: AppTheme.of(context).textPrimary),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
                                   _tr('Create your first group ledger to track site expenses.'),
-                                  style: const TextStyle(
-                                      fontSize: 14, color: Color(0xFF74777D)),
+                                  style: TextStyle(
+                                      fontSize: 14, color: AppTheme.of(context).textSecondary),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 16),
                                 ElevatedButton.icon(
                                   onPressed: _showCreateGroupDialog,
-                                  icon: const Icon(Icons.add, size: 12),
+                                  icon: const Icon(Icons.add, size: 16),
                                   label: Text(_tr('Create First Group')),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0453CD),
+                                    backgroundColor: AppTheme.of(context).primary,
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(8),
@@ -353,10 +354,12 @@ class _GroupsScreenState extends State<GroupsScreen> {
                       else
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final isDesktop = constraints.maxWidth > 600;
-                            final cardWidth = isDesktop
-                                ? (constraints.maxWidth - 16) / 2
-                                : constraints.maxWidth;
+                            final cols = constraints.maxWidth >= 960
+                                ? 3
+                                : (constraints.maxWidth >= 560 ? 2 : 1);
+                            final cardWidth = cols == 1
+                                ? constraints.maxWidth
+                                : (constraints.maxWidth - (16 * (cols - 1))) / cols;
                             return Wrap(
                               spacing: 16,
                               runSpacing: 16,
@@ -670,12 +673,13 @@ class _EditMembersSheetState extends State<_EditMembersSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
-    return Padding(
+    final isCompact = ResponsiveUtils.isCompact(context);
+    return SingleChildScrollView(
       padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        left: isCompact ? 16 : 24,
+        right: isCompact ? 16 : 24,
+        top: 20,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../services/passcode_service.dart';
@@ -173,26 +174,31 @@ class _LabourLoginScreenState extends State<LabourLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
 
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           _tr('Labour & Worker Login'),
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: colors.textPrimary),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: isCompact ? 16 : 18, color: colors.textPrimary),
         ),
         backgroundColor: colors.surface,
-        elevation: 1,
+        elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 16 : 24,
+              vertical: isCompact ? 16 : 24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -508,6 +514,7 @@ class _LabourLoginScreenState extends State<LabourLoginScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

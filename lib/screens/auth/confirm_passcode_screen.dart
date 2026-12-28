@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pinput/pinput.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../services/passcode_service.dart';
@@ -224,24 +225,27 @@ class _ConfirmPasscodeScreenState extends State<ConfirmPasscodeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isCompact = ResponsiveUtils.isCompact(context);
+    final pinBoxWidth = widget.pinLength == 6 ? (isCompact ? 42.0 : 48.0) : (isCompact ? 50.0 : 58.0);
+    final pinBoxHeight = isCompact ? 52.0 : 60.0;
 
     final defaultPinTheme = PinTheme(
-      width: widget.pinLength == 6 ? 48 : 58,
-      height: 60,
+      width: pinBoxWidth,
+      height: pinBoxHeight,
       textStyle: TextStyle(
-        fontSize: 24,
+        fontSize: isCompact ? 20 : 24,
         fontWeight: FontWeight.bold,
         color: isDark ? Colors.white : const Color(0xFF0F172A),
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -282,7 +286,10 @@ class _ConfirmPasscodeScreenState extends State<ConfirmPasscodeScreen> {
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 32.0),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 16.0 : 28.0,
+                  vertical: isCompact ? 20.0 : 32.0,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: Column(

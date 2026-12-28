@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../services/passcode_service.dart';
@@ -63,8 +64,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width > 900;
+    final isDesktop = ResponsiveUtils.isDesktop(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
 
     return ListenableBuilder(
       listenable: AppSettings.instance,
@@ -72,103 +73,193 @@ class _LoginScreenState extends State<LoginScreen> {
         final colors = AppTheme.of(context);
         return Scaffold(
           backgroundColor: colors.background,
-          body: Row(
-            children: [
-              // Left side: Login Form
-              Expanded(
-                flex: isDesktop ? 2 : 1,
-                child: AuthIllusionBackground(
-                  child: Center(
-                    child: ScrollConfiguration(
-                      behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                      child: SingleChildScrollView(
-                        physics: const ClampingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildHeader(),
-                              const SizedBox(height: 16),
-                              _buildLoginForm(),
-                              const SizedBox(height: 20),
-                              _buildFooter(),
-                            ],
+          body: SafeArea(
+            child: Row(
+              children: [
+                // Left side: Login Form
+                Expanded(
+                  flex: isDesktop ? 5 : 1,
+                  child: AuthIllusionBackground(
+                    child: Center(
+                      child: ScrollConfiguration(
+                        behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                        child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isCompact ? 14.0 : 20.0,
+                            vertical: 16.0,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 420),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _buildHeader(),
+                                const SizedBox(height: 16),
+                                _buildLoginForm(),
+                                const SizedBox(height: 20),
+                                _buildFooter(),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-            // Right side: Visual (Desktop only)
-            if (isDesktop)
-              Expanded(
-                flex: 1,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      'https://lh3.googleusercontent.com/aida-public/AB6AXuA8_4AX0VEvpmTRaTC1r0RvS0cI-UL0dpg12IJ2DFBW4dGqjtlzr6ExpoBnsN4JASc3OZ_DKy0698Gg5eKg6ZIYhib60O39ZDLf4zD43Y-hh2qs9bPY8Yr2L6-aGmGPKkmeWndGLKe3iZaWyXaIwIojKGQWWjK_xNdF7Mb2i9T7bZkBxskm1fgiGabXaBest359tKpN5xRux4-W_FJVy3B-yFMreEjg_QsoszQypyedcmrxRReDMD0K',
-                      fit: BoxFit.cover,
-                      color: Colors.black.withValues(alpha: 0.3),
-                      colorBlendMode: BlendMode.darken,
-                    ),
-                    Container(
+                // Right side: Fast Native Visual Showcase (Desktop only)
+                if (isDesktop)
+                  Expanded(
+                    flex: 4,
+                    child: Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            colors.background,
-                            colors.background.withValues(alpha: 0.0),
-                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: colors.isDark
+                              ? [const Color(0xFF0A192F), const Color(0xFF0F294A)]
+                              : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
+                        ),
+                        border: Border(
+                          left: BorderSide(color: colors.border),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      bottom: 48,
-                      left: 48,
-                      right: 48,
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: colors.isDark ? colors.surface.withValues(alpha: 0.85) : const Color(0xFF356EE7).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _tr('Real-time Financial Control'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
+                      padding: const EdgeInsets.all(48),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: colors.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _tr('Track site expenses, manage digital ledgers, and automate financial reports seamlessly.'),
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.bolt_rounded, color: colors.primary, size: 18),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _tr('LIGHT & FAST LEDGER'),
+                                  style: TextStyle(
+                                    color: colors.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.1,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            _tr('Real-time Financial Control'),
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _tr('Track site expenses, manage digital ledgers, and automate financial reports seamlessly across all your devices.'),
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 15,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: colors.border),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              children: [
+                                _buildFeatureRow(
+                                  Icons.account_balance_wallet_outlined,
+                                  _tr('Multi-Site Group Ledgers'),
+                                  _tr('Real-time credit & debit tracking with role permissions'),
+                                  colors,
+                                ),
+                                Divider(height: 24, color: colors.border),
+                                _buildFeatureRow(
+                                  Icons.engineering_outlined,
+                                  _tr('Dihadi & Attendance Automation'),
+                                  _tr('GPS site verification and instant wage calculation'),
+                                  colors,
+                                ),
+                                Divider(height: 24, color: colors.border),
+                                _buildFeatureRow(
+                                  Icons.picture_as_pdf_outlined,
+                                  _tr('One-Click PDF & CSV Reports'),
+                                  _tr('Instant audit-ready statements and analytics'),
+                                  colors,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFeatureRow(IconData icon, String title, String subtitle, AppSemanticColors colors) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: colors.primary, size: 20),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: colors.textPrimary,
                 ),
               ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
-      );
-    },
+      ],
     );
   }
 

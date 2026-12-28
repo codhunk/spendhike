@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/api_service.dart';
 import '../../services/data_sync_notifier.dart';
 import '../../models/app_models.dart';
@@ -14,7 +15,8 @@ class LabourMainScreen extends StatefulWidget {
   State<LabourMainScreen> createState() => _LabourMainScreenState();
 }
 
-class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerProviderStateMixin {
+class _LabourMainScreenState extends State<LabourMainScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
 
@@ -52,6 +54,7 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
 
   @override
   void dispose() {
+    DataSyncNotifier.instance.removeListener(_loadInitialData);
     _tabController.dispose();
     super.dispose();
   }
@@ -74,23 +77,31 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
   }
 
   Future<void> _refreshAllTabs() async {
-    final dash = await ApiService.getLabourDashboard();
-    final labList = await ApiService.getLabours(
-      siteId: _selectedSiteId,
-      labourType: _selectedLabourType == 'All' ? null : _selectedLabourType,
-      status: _selectedStatus == 'All' ? null : _selectedStatus,
-      search: _labourSearch.trim().isEmpty ? null : _labourSearch.trim(),
-    );
-
     final dateStr = _selectedDate.toIso8601String().split('T').first;
-    final attList = await ApiService.getAttendance(siteId: _selectedSiteId, date: dateStr);
-    final expList = await ApiService.getLabourExpenses(siteId: _selectedSiteId);
-    final monthRep = await ApiService.getLabourMonthlyReport(
-      month: _selectedDate.month,
-      year: _selectedDate.year,
-      siteId: _selectedSiteId,
-    );
-    final siteRep = await ApiService.getLabourSiteReport(siteId: _selectedSiteId);
+    final results = await Future.wait([
+      ApiService.getLabourDashboard(),
+      ApiService.getLabours(
+        siteId: _selectedSiteId,
+        labourType: _selectedLabourType == 'All' ? null : _selectedLabourType,
+        status: _selectedStatus == 'All' ? null : _selectedStatus,
+        search: _labourSearch.trim().isEmpty ? null : _labourSearch.trim(),
+      ),
+      ApiService.getAttendance(siteId: _selectedSiteId, date: dateStr),
+      ApiService.getLabourExpenses(siteId: _selectedSiteId),
+      ApiService.getLabourMonthlyReport(
+        month: _selectedDate.month,
+        year: _selectedDate.year,
+        siteId: _selectedSiteId,
+      ),
+      ApiService.getLabourSiteReport(siteId: _selectedSiteId),
+    ]);
+
+    final dash = results[0] as Map<String, dynamic>?;
+    final labList = results[1] as List<Map<String, dynamic>>;
+    final attList = results[2] as List<Map<String, dynamic>>;
+    final expList = results[3] as List<Map<String, dynamic>>;
+    final monthRep = results[4] as List<Map<String, dynamic>>;
+    final siteRep = results[5] as List<Map<String, dynamic>>;
 
     if (mounted) {
       setState(() {
@@ -105,14 +116,19 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
         for (final l in _labours) {
           final lId = l['_id'].toString();
           final existingAtt = _attendanceRecords.firstWhere(
-            (att) => (att['labourId'] is Map ? att['labourId']['_id'] : att['labourId']) == lId,
+            (att) =>
+                (att['labourId'] is Map
+                    ? att['labourId']['_id']
+                    : att['labourId']) ==
+                lId,
             orElse: () => {},
           );
           if (existingAtt.isNotEmpty) {
             _attendanceMap[lId] = (existingAtt['dihadi'] as num).toDouble();
             _attendanceNotesMap[lId] = existingAtt['notes'] ?? '';
           } else {
-            _attendanceMap[lId] = _attendanceMap[lId] ?? 1.0; // Default to 1 Dihadi
+            _attendanceMap[lId] =
+                _attendanceMap[lId] ?? 1.0; // Default to 1 Dihadi
           }
         }
       });
@@ -122,6 +138,7 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, _) {
@@ -130,11 +147,16 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
           appBar: AppBar(
             title: Text(
               _tr('Labour Management & Dihadi Ledger'),
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: colors.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: isCompact ? 15 : 18,
+                color: colors.textPrimary,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
-            backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
-            elevation: 1,
+            backgroundColor:
+                Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
+            elevation: 0,
             actions: [
               IconButton(
                 icon: const Icon(Icons.fact_check_outlined),
@@ -148,7 +170,8 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => LabourPanelScreen(initialSiteId: _selectedSiteId),
+                      builder: (_) =>
+                          LabourPanelScreen(initialSiteId: _selectedSiteId),
                     ),
                   );
                 },
@@ -161,12 +184,30 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
               indicatorColor: colors.primary,
               unselectedLabelColor: colors.textSecondary,
               tabs: [
-                Tab(icon: const Icon(Icons.dashboard_outlined), text: _tr('Dashboard')),
-                Tab(icon: const Icon(Icons.how_to_reg_outlined), text: _tr('Daily Attendance')),
-                Tab(icon: const Icon(Icons.people_outline), text: _tr('Labourers')),
-                Tab(icon: const Icon(Icons.payment_outlined), text: _tr('Payments & Advances')),
-                Tab(icon: const Icon(Icons.receipt_long_outlined), text: _tr('Site Kharcha')),
-                Tab(icon: const Icon(Icons.analytics_outlined), text: _tr('Reports')),
+                Tab(
+                  icon: const Icon(Icons.dashboard_outlined),
+                  text: _tr('Dashboard'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.how_to_reg_outlined),
+                  text: _tr('Daily Attendance'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.people_outline),
+                  text: _tr('Labourers'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.payment_outlined),
+                  text: _tr('Payments & Advances'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  text: _tr('Site Kharcha'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.analytics_outlined),
+                  text: _tr('Reports'),
+                ),
               ],
             ),
           ),
@@ -217,12 +258,17 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [colors.primary.withValues(alpha: 0.12), colors.surface],
+                  colors: [
+                    colors.primary.withValues(alpha: 0.12),
+                    colors.surface,
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: colors.primary.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
@@ -232,7 +278,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       color: colors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.badge_outlined, color: colors.primary, size: 24),
+                    child: Icon(
+                      Icons.badge_outlined,
+                      color: colors.primary,
+                      size: 24,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -241,11 +291,20 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       children: [
                         Text(
                           _tr('Labour Self Panel (Worker View)'),
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: colors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: colors.textPrimary,
+                          ),
                         ),
                         Text(
-                          _tr('Self-mark daily dihadi attendance & submit site kharcha'),
-                          style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                          _tr(
+                            'Self-mark daily dihadi attendance & submit site kharcha',
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -254,18 +313,30 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                     ),
                     onPressed: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => LabourPanelScreen(initialSiteId: _selectedSiteId),
+                          builder: (_) =>
+                              LabourPanelScreen(initialSiteId: _selectedSiteId),
                         ),
                       );
                     },
-                    child: Text(_tr('Open Panel'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      _tr('Open Panel'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -294,13 +365,21 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                             const CircleAvatar(
                               radius: 22,
                               backgroundColor: Colors.white24,
-                              child: Icon(Icons.engineering, color: Colors.white, size: 24),
+                              child: Icon(
+                                Icons.engineering,
+                                color: Colors.white,
+                                size: 24,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 _tr('Labour & Dihadi Ledger Overview'),
-                                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 2,
                               ),
@@ -312,7 +391,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           AppSettings.instance.isHindi
                               ? 'कुल सक्रिय मजदूर: $totalLabour (कारीगर: $carigar | हेल्पर: $helper)'
                               : 'Total Active Labourers: $totalLabour (Carigar: $carigar | Helper: $helper)',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
                         ),
                         const SizedBox(height: 14),
                         SizedBox(
@@ -324,7 +406,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: const Color(0xFF0453CD),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                             ),
                           ),
@@ -349,20 +433,34 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       const CircleAvatar(
                         radius: 28,
                         backgroundColor: Colors.white24,
-                        child: Icon(Icons.engineering, color: Colors.white, size: 32),
+                        child: Icon(
+                          Icons.engineering,
+                          color: Colors.white,
+                          size: 32,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_tr('Labour & Dihadi Ledger Overview'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                            Text(
+                              _tr('Labour & Dihadi Ledger Overview'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               AppSettings.instance.isHindi
                                   ? 'कुल सक्रिय मजदूर: $totalLabour (कारीगर: $carigar | हेल्पर: $helper)'
                                   : 'Total Active Labourers: $totalLabour (Carigar: $carigar | Helper: $helper)',
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -375,7 +473,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF0453CD),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ],
@@ -386,7 +486,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
             const SizedBox(height: 20),
 
             // Top Metric Cards
-            Text(_tr('Labour Counts & Attendance'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              _tr('Labour Counts & Attendance'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -402,10 +505,30 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   mainAxisSpacing: 12,
                   childAspectRatio: ratio,
                   children: [
-                    _buildDashCard(_tr('TOTAL LABOUR'), '$totalLabour', Icons.groups, const Color(0xFF0453CD)),
-                    _buildDashCard(_tr('CARIGAR'), '$carigar', Icons.engineering, const Color(0xFF2563EB)),
-                    _buildDashCard(_tr('HELPER'), '$helper', Icons.handyman, const Color(0xFF10B981)),
-                    _buildDashCard(_tr("TODAY'S DIHADI"), '$todayDihadi', Icons.today, const Color(0xFFF59E0B)),
+                    _buildDashCard(
+                      _tr('TOTAL LABOUR'),
+                      '$totalLabour',
+                      Icons.groups,
+                      const Color(0xFF0453CD),
+                    ),
+                    _buildDashCard(
+                      _tr('CARIGAR'),
+                      '$carigar',
+                      Icons.engineering,
+                      const Color(0xFF2563EB),
+                    ),
+                    _buildDashCard(
+                      _tr('HELPER'),
+                      '$helper',
+                      Icons.handyman,
+                      const Color(0xFF10B981),
+                    ),
+                    _buildDashCard(
+                      _tr("TODAY'S DIHADI"),
+                      '$todayDihadi',
+                      Icons.today,
+                      const Color(0xFFF59E0B),
+                    ),
                   ],
                 );
               },
@@ -413,7 +536,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
             const SizedBox(height: 20),
 
             // Financial Metric Cards
-            Text(_tr('Financial Ledger Summary'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              _tr('Financial Ledger Summary'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -429,10 +555,32 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   mainAxisSpacing: 12,
                   childAspectRatio: ratio,
                   children: [
-                    _buildDashCard(_tr('TOTAL EARNED WAGES'), '₹$totalEarned', Icons.account_balance, const Color(0xFF6366F1)),
-                    _buildDashCard(_tr('TOTAL PAID'), '₹$totalPaid', Icons.check_circle, const Color(0xFF10B981)),
-                    _buildDashCard(_tr('TOTAL ADVANCE'), '₹$totalAdvance', Icons.payment, const Color(0xFFF97316)),
-                    _buildDashCard(_tr('OUTSTANDING'), '₹$totalOutstanding', Icons.account_balance_wallet, totalOutstanding > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
+                    _buildDashCard(
+                      _tr('TOTAL EARNED WAGES'),
+                      formatCompactCurrency(totalEarned),
+                      Icons.account_balance,
+                      const Color(0xFF6366F1),
+                    ),
+                    _buildDashCard(
+                      _tr('TOTAL PAID'),
+                      formatCompactCurrency(totalPaid),
+                      Icons.check_circle,
+                      const Color(0xFF10B981),
+                    ),
+                    _buildDashCard(
+                      _tr('TOTAL ADVANCE'),
+                      formatCompactCurrency(totalAdvance),
+                      Icons.payment,
+                      const Color(0xFFF97316),
+                    ),
+                    _buildDashCard(
+                      _tr('OUTSTANDING'),
+                      formatCompactCurrency(totalOutstanding),
+                      Icons.account_balance_wallet,
+                      totalOutstanding > 0
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF10B981),
+                    ),
                   ],
                 );
               },
@@ -440,7 +588,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
             const SizedBox(height: 20),
 
             // Site Kharcha & Total Labour Cost
-            Text(_tr('Site Expenses & Total Cost'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              _tr('Site Expenses & Total Cost'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -456,9 +607,24 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   mainAxisSpacing: 12,
                   childAspectRatio: ratio,
                   children: [
-                    _buildDashCard(_tr('SITE KHARCHA (TEA/FOOD)'), '₹$totalSiteKharcha', Icons.local_cafe, const Color(0xFF8B5CF6)),
-                    _buildDashCard(_tr('MONTHLY DIHADI TOTAL'), '$monthlyDihadi Dihadi', Icons.calendar_month, const Color(0xFF0EA5E9)),
-                    _buildDashCard(_tr('TOTAL LABOUR COST'), '₹$totalLabourCost', Icons.monetization_on, const Color(0xFF0453CD)),
+                    _buildDashCard(
+                      _tr('SITE KHARCHA (TEA/FOOD)'),
+                      formatCompactCurrency(totalSiteKharcha),
+                      Icons.local_cafe,
+                      const Color(0xFF8B5CF6),
+                    ),
+                    _buildDashCard(
+                      _tr('MONTHLY DIHADI TOTAL'),
+                      '$monthlyDihadi Dihadi',
+                      Icons.calendar_month,
+                      const Color(0xFF0EA5E9),
+                    ),
+                    _buildDashCard(
+                      _tr('TOTAL LABOUR COST'),
+                      formatCompactCurrency(totalLabourCost),
+                      Icons.monetization_on,
+                      const Color(0xFF0453CD),
+                    ),
                   ],
                 );
               },
@@ -469,7 +635,12 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildDashCard(String title, String value, IconData icon, Color color) {
+  Widget _buildDashCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     final colors = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -478,7 +649,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: colors.border),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: colors.isDark ? 0.2 : 0.02), blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: colors.isDark ? 0.2 : 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Row(
@@ -496,7 +671,12 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: colors.textSecondary, letterSpacing: 0.3),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textSecondary,
+                    letterSpacing: 0.3,
+                  ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                 ),
@@ -504,7 +684,14 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -517,7 +704,8 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
   // ─── 2. DAILY ATTENDANCE TAB ───────────────────────────────────────────────
   Widget _buildAttendanceTab() {
     final colors = AppTheme.of(context);
-    final dateStr = '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}';
+    final dateStr =
+        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}';
 
     return Column(
       children: [
@@ -541,12 +729,35 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           decoration: InputDecoration(
                             labelText: _tr('Select Site/Project'),
                             labelStyle: TextStyle(color: colors.textSecondary),
-                            prefixIcon: Icon(Icons.construction, color: colors.primary),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                            prefixIcon: Icon(
+                              Icons.construction,
+                              color: colors.primary,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
                           ),
-                          items: _sites.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.textPrimary)))).toList(),
+                          items: _sites
+                              .map(
+                                (s) => DropdownMenuItem(
+                                  value: s.id,
+                                  child: Text(
+                                    s.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: colors.textPrimary),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                           onChanged: (val) {
                             setState(() => _selectedSiteId = val);
                             _refreshAllTabs();
@@ -568,12 +779,25 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                 _refreshAllTabs();
                               }
                             },
-                            icon: Icon(Icons.calendar_month, color: colors.primary),
-                            label: Text(AppSettings.instance.isHindi ? 'तारीख: $dateStr' : 'Date: $dateStr', style: TextStyle(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                            icon: Icon(
+                              Icons.calendar_month,
+                              color: colors.primary,
+                            ),
+                            label: Text(
+                              AppSettings.instance.isHindi
+                                  ? 'तारीख: $dateStr'
+                                  : 'Date: $dateStr',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                              ),
+                            ),
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: colors.border),
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
                         ),
@@ -592,12 +816,35 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           decoration: InputDecoration(
                             labelText: _tr('Select Site/Project'),
                             labelStyle: TextStyle(color: colors.textSecondary),
-                            prefixIcon: Icon(Icons.construction, color: colors.primary),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            prefixIcon: Icon(
+                              Icons.construction,
+                              color: colors.primary,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
                           ),
-                          items: _sites.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.textPrimary)))).toList(),
+                          items: _sites
+                              .map(
+                                (s) => DropdownMenuItem(
+                                  value: s.id,
+                                  child: Text(
+                                    s.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: colors.textPrimary),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                           onChanged: (val) {
                             setState(() => _selectedSiteId = val);
                             _refreshAllTabs();
@@ -619,11 +866,22 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           }
                         },
                         icon: Icon(Icons.calendar_month, color: colors.primary),
-                        label: Text(dateStr, style: TextStyle(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                        label: Text(
+                          dateStr,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: colors.border),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ],
@@ -641,12 +899,25 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       decoration: InputDecoration(
                         hintText: _tr('Search Labour...'),
                         hintStyle: TextStyle(color: colors.textMuted),
-                        prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 18,
+                          color: colors.textMuted,
+                        ),
                         filled: true,
                         fillColor: colors.surfaceSubtle,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 0,
+                          horizontal: 10,
+                        ),
                       ),
                       onChanged: (val) {
                         setState(() => _labourSearch = val);
@@ -658,9 +929,23 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     dropdownColor: colors.surface,
                     value: _selectedLabourType,
                     underline: const SizedBox(),
-                    items: ['All', 'Carigar', 'Helper'].map((t) => DropdownMenuItem(value: t, child: Text(_tr(t), style: TextStyle(fontSize: 13, color: colors.textPrimary)))).toList(),
+                    items: ['All', 'Carigar', 'Helper']
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(
+                              _tr(t),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedLabourType = val);
+                      if (val != null)
+                        setState(() => _selectedLabourType = val);
                     },
                   ),
                 ],
@@ -673,7 +958,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
         // Attendance List - 100% Responsive Item Layout
         Expanded(
           child: _labours.isEmpty
-              ? Center(child: Text(_tr('No active labourers assigned to this site.')))
+              ? Center(
+                  child: Text(
+                    _tr('No active labourers assigned to this site.'),
+                  ),
+                )
               : ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: _labours.length,
@@ -690,7 +979,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     final earnedAmount = currentDihadi * (rate as num);
 
                     return Card(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       elevation: 1,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
@@ -704,33 +995,63 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                     children: [
                                       CircleAvatar(
                                         radius: 18,
-                                        backgroundColor: isCarigar ? const Color(0xFF0453CD).withValues(alpha: 0.1) : const Color(0xFF10B981).withValues(alpha: 0.1),
+                                        backgroundColor: isCarigar
+                                            ? const Color(
+                                                0xFF0453CD,
+                                              ).withValues(alpha: 0.1)
+                                            : const Color(
+                                                0xFF10B981,
+                                              ).withValues(alpha: 0.1),
                                         child: Icon(
-                                          isCarigar ? Icons.engineering : Icons.handyman,
-                                          color: isCarigar ? const Color(0xFF0453CD) : const Color(0xFF10B981),
+                                          isCarigar
+                                              ? Icons.engineering
+                                              : Icons.handyman,
+                                          color: isCarigar
+                                              ? const Color(0xFF0453CD)
+                                              : const Color(0xFF10B981),
                                           size: 18,
                                         ),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
-                                            Text('${_tr(type)} • ₹$rate/${_tr('Dihadi')}', style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                                            Text(
+                                              name,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              '${_tr(type)} • ${formatCompactCurrency(rate)}/${_tr('Dihadi')}',
+                                              style: const TextStyle(
+                                                color: Colors.grey,
+                                                fontSize: 11,
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
                                       Text(
-                                        '₹${earnedAmount.toInt()}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0453CD)),
+                                        formatCompactCurrency(earnedAmount),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: Color(0xFF0453CD),
+                                        ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 10),
                                   Container(
                                     width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: colors.surfaceSubtle,
                                       borderRadius: BorderRadius.circular(8),
@@ -742,15 +1063,57 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                       isExpanded: true,
                                       underline: const SizedBox(),
                                       items: [
-                                        DropdownMenuItem(value: 0.0, child: Text(_tr('0 (Absent)'), style: TextStyle(color: colors.textPrimary))),
-                                        DropdownMenuItem(value: 0.5, child: Text(_tr('0.5 (Half Dihadi)'), style: TextStyle(color: colors.textPrimary))),
-                                        DropdownMenuItem(value: 1.0, child: Text(_tr('1.0 (Full Dihadi)'), style: TextStyle(color: colors.textPrimary))),
-                                        DropdownMenuItem(value: 1.5, child: Text(_tr('1.5 Dihadi'), style: TextStyle(color: colors.textPrimary))),
-                                        DropdownMenuItem(value: 2.0, child: Text(_tr('2.0 Dihadi'), style: TextStyle(color: colors.textPrimary))),
+                                        DropdownMenuItem(
+                                          value: 0.0,
+                                          child: Text(
+                                            _tr('0 (Absent)'),
+                                            style: TextStyle(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 0.5,
+                                          child: Text(
+                                            _tr('0.5 (Half Dihadi)'),
+                                            style: TextStyle(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 1.0,
+                                          child: Text(
+                                            _tr('1.0 (Full Dihadi)'),
+                                            style: TextStyle(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 1.5,
+                                          child: Text(
+                                            _tr('1.5 Dihadi'),
+                                            style: TextStyle(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 2.0,
+                                          child: Text(
+                                            _tr('2.0 Dihadi'),
+                                            style: TextStyle(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                       onChanged: (val) {
                                         if (val != null) {
-                                          setState(() => _attendanceMap[lId] = val);
+                                          setState(
+                                            () => _attendanceMap[lId] = val,
+                                          );
                                         }
                                       },
                                     ),
@@ -763,25 +1126,48 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: isCarigar ? colors.primary.withValues(alpha: 0.12) : colors.success.withValues(alpha: 0.12),
+                                  backgroundColor: isCarigar
+                                      ? colors.primary.withValues(alpha: 0.12)
+                                      : colors.success.withValues(alpha: 0.12),
                                   child: Icon(
-                                    isCarigar ? Icons.engineering : Icons.handyman,
-                                    color: isCarigar ? colors.primary : colors.success,
+                                    isCarigar
+                                        ? Icons.engineering
+                                        : Icons.handyman,
+                                    color: isCarigar
+                                        ? colors.primary
+                                        : colors.success,
                                     size: 18,
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: colors.textPrimary), overflow: TextOverflow.ellipsis),
-                                      Text('${_tr(type)} • ₹$rate/${_tr('Dihadi')}', style: TextStyle(color: colors.textSecondary, fontSize: 12)),
+                                      Text(
+                                        name,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: colors.textPrimary,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        '${_tr(type)} • ${formatCompactCurrency(rate)}/${_tr('Dihadi')}',
+                                        style: TextStyle(
+                                          color: colors.textSecondary,
+                                          fontSize: 12,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: colors.surfaceSubtle,
                                     borderRadius: BorderRadius.circular(8),
@@ -792,15 +1178,57 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                     value: currentDihadi,
                                     underline: const SizedBox(),
                                     items: [
-                                      DropdownMenuItem(value: 0.0, child: Text(_tr('0 (Absent)'), style: TextStyle(color: colors.textPrimary))),
-                                      DropdownMenuItem(value: 0.5, child: Text(_tr('0.5 (Half)'), style: TextStyle(color: colors.textPrimary))),
-                                      DropdownMenuItem(value: 1.0, child: Text(_tr('1 (Full)'), style: TextStyle(color: colors.textPrimary))),
-                                      DropdownMenuItem(value: 1.5, child: Text(_tr('1.5 Dihadi'), style: TextStyle(color: colors.textPrimary))),
-                                      DropdownMenuItem(value: 2.0, child: Text(_tr('2 Dihadi'), style: TextStyle(color: colors.textPrimary))),
+                                      DropdownMenuItem(
+                                        value: 0.0,
+                                        child: Text(
+                                          _tr('0 (Absent)'),
+                                          style: TextStyle(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 0.5,
+                                        child: Text(
+                                          _tr('0.5 (Half)'),
+                                          style: TextStyle(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 1.0,
+                                        child: Text(
+                                          _tr('1 (Full)'),
+                                          style: TextStyle(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 1.5,
+                                        child: Text(
+                                          _tr('1.5 Dihadi'),
+                                          style: TextStyle(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 2.0,
+                                        child: Text(
+                                          _tr('2 Dihadi'),
+                                          style: TextStyle(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                     onChanged: (val) {
                                       if (val != null) {
-                                        setState(() => _attendanceMap[lId] = val);
+                                        setState(
+                                          () => _attendanceMap[lId] = val,
+                                        );
                                       }
                                     },
                                   ),
@@ -809,9 +1237,13 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                 SizedBox(
                                   width: 70,
                                   child: Text(
-                                    '₹${earnedAmount.toInt()}',
+                                    formatCompactCurrency(earnedAmount),
                                     textAlign: TextAlign.right,
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: colors.primary),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: colors.primary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -834,7 +1266,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isMobile = constraints.maxWidth < 500;
-              final totalSiteDihadi = _attendanceMap.values.fold(0.0, (a, b) => a + b);
+              final totalSiteDihadi = _attendanceMap.values.fold(
+                0.0,
+                (a, b) => a + b,
+              );
 
               if (isMobile) {
                 return Column(
@@ -844,7 +1279,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       AppSettings.instance.isHindi
                           ? 'कुल मजदूर: ${_labours.length} | आज की दिहाड़ी: $totalSiteDihadi'
                           : 'Total Labourers: ${_labours.length} | Today\'s Dihadi: $totalSiteDihadi',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: colors.textPrimary),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: colors.textPrimary,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
@@ -856,7 +1295,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         backgroundColor: colors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ],
@@ -870,7 +1311,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       AppSettings.instance.isHindi
                           ? 'कुल मजदूर: ${_labours.length} | आज की साइट दिहाड़ी: $totalSiteDihadi'
                           : 'Total Labourers: ${_labours.length} | Today\'s Site Dihadi: $totalSiteDihadi',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: colors.textPrimary),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
                   ElevatedButton.icon(
@@ -880,8 +1325,13 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ],
@@ -895,7 +1345,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
 
   Future<void> _saveBulkAttendance() async {
     if (_selectedSiteId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_tr('Please select a site.'))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_tr('Please select a site.'))));
       return;
     }
 
@@ -909,7 +1361,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
     }).toList();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(_tr('Saving daily attendance...')), backgroundColor: const Color(0xFF0453CD)),
+      SnackBar(
+        content: Text(_tr('Saving daily attendance...')),
+        backgroundColor: const Color(0xFF0453CD),
+      ),
     );
 
     final res = await ApiService.saveAttendance(
@@ -922,12 +1377,20 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       if (res['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? _tr('Attendance saved successfully!')), backgroundColor: Colors.green),
+          SnackBar(
+            content: Text(
+              res['message'] ?? _tr('Attendance saved successfully!'),
+            ),
+            backgroundColor: Colors.green,
+          ),
         );
         _refreshAllTabs();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? _tr('Failed to save attendance')), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(res['message'] ?? _tr('Failed to save attendance')),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -956,9 +1419,18 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         prefixIcon: Icon(Icons.search, color: colors.textMuted),
                         filled: true,
                         fillColor: colors.surfaceSubtle,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
                       ),
                       onChanged: (val) {
                         _labourSearch = val;
@@ -991,8 +1463,14 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         prefixIcon: Icon(Icons.search, color: colors.textMuted),
                         filled: true,
                         fillColor: colors.surfaceSubtle,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
                       ),
                       onChanged: (val) {
                         _labourSearch = val;
@@ -1008,7 +1486,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
                     ),
                   ),
                 ],
@@ -1041,21 +1522,51 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => LabourDetailScreen(labourId: id)),
+                            MaterialPageRoute(
+                              builder: (_) => LabourDetailScreen(labourId: id),
+                            ),
                           );
                         },
                         leading: CircleAvatar(
-                          backgroundColor: isCarigar ? const Color(0xFF0453CD).withValues(alpha: 0.1) : const Color(0xFF10B981).withValues(alpha: 0.1),
-                          child: Icon(isCarigar ? Icons.engineering : Icons.handyman, color: isCarigar ? const Color(0xFF0453CD) : const Color(0xFF10B981)),
+                          backgroundColor: isCarigar
+                              ? const Color(0xFF0453CD).withValues(alpha: 0.1)
+                              : const Color(0xFF10B981).withValues(alpha: 0.1),
+                          child: Icon(
+                            isCarigar ? Icons.engineering : Icons.handyman,
+                            color: isCarigar
+                                ? const Color(0xFF0453CD)
+                                : const Color(0xFF10B981),
+                          ),
                         ),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${_tr(type)} • ${_tr('Mobile Number')}: $mobile • ₹$rate/${_tr('Dihadi')}', overflow: TextOverflow.ellipsis),
+                        title: Text(
+                          name,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${_tr(type)} • ${_tr('Mobile Number')}: $mobile • ${formatCompactCurrency(rate)}/${_tr('Dihadi')}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(_tr('Outstanding'), style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                            Text('₹$outstanding', style: TextStyle(fontWeight: FontWeight.bold, color: outstanding > 0 ? Colors.red : Colors.green)),
+                            Text(
+                              _tr('Outstanding'),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            Text(
+                              formatCompactCurrency(outstanding),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: outstanding > 0
+                                    ? Colors.red
+                                    : Colors.green,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1082,7 +1593,14 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_tr('Payments & Advances Log'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    Text(
+                      _tr('Payments & Advances Log'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
@@ -1090,7 +1608,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         onPressed: _showRecordPaymentModal,
                         icon: const Icon(Icons.add, size: 18),
                         label: Text(_tr('Record Payment / Advance')),
-                        style: ElevatedButton.styleFrom(backgroundColor: colors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
                       ),
                     ),
                   ],
@@ -1099,12 +1621,22 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_tr('Payments & Advances Log'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                  Text(
+                    _tr('Payments & Advances Log'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                  ),
                   ElevatedButton.icon(
                     onPressed: _showRecordPaymentModal,
                     icon: const Icon(Icons.add),
                     label: Text(_tr('Record Payment / Advance')),
-                    style: ElevatedButton.styleFrom(backgroundColor: colors.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                 ],
               );
@@ -1137,7 +1669,14 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_tr('Site Kharcha (Labour Expense)'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    Text(
+                      _tr('Site Kharcha (Labour Expense)'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
@@ -1145,7 +1684,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         onPressed: _showRecordKharchaModal,
                         icon: const Icon(Icons.add, size: 18),
                         label: Text(_tr('Record Site Kharcha')),
-                        style: ElevatedButton.styleFrom(backgroundColor: colors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
                       ),
                     ),
                   ],
@@ -1154,12 +1697,22 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_tr('Site Kharcha (Labour Expense)'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                  Text(
+                    _tr('Site Kharcha (Labour Expense)'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                  ),
                   ElevatedButton.icon(
                     onPressed: _showRecordKharchaModal,
                     icon: const Icon(Icons.add),
                     label: Text(_tr('Record Site Kharcha')),
-                    style: ElevatedButton.styleFrom(backgroundColor: colors.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                 ],
               );
@@ -1168,7 +1721,12 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
           const SizedBox(height: 16),
 
           if (_expenses.isEmpty)
-            Center(child: Text(_tr('No Site Kharcha recorded yet.'), style: TextStyle(color: colors.textSecondary)))
+            Center(
+              child: Text(
+                _tr('No Site Kharcha recorded yet.'),
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            )
           else
             ListView.separated(
               shrinkWrap: true,
@@ -1188,9 +1746,27 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                       backgroundColor: Color(0xFF8B5CF6),
                       child: Icon(Icons.local_cafe, color: Colors.white),
                     ),
-                    title: Text('${_tr(category)} (₹$amount)', style: TextStyle(fontWeight: FontWeight.bold, color: colors.textPrimary), overflow: TextOverflow.ellipsis),
-                    subtitle: Text('$dateStr${desc.isNotEmpty ? ' • $desc' : ''}', style: TextStyle(color: colors.textSecondary), overflow: TextOverflow.ellipsis),
-                    trailing: Text('₹$amount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF8B5CF6))),
+                    title: Text(
+                      '${_tr(category)} (${formatCompactCurrency(amount)})',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '$dateStr${desc.isNotEmpty ? ' • $desc' : ''}',
+                      style: TextStyle(color: colors.textSecondary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Text(
+                      formatCompactCurrency(amount),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Color(0xFF8B5CF6),
+                      ),
+                    ),
                   ),
                 );
               },
@@ -1208,16 +1784,33 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_tr('Monthly Labour Ledger Report'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+          Text(
+            _tr('Monthly Labour Ledger Report'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 12),
           if (_monthlyReport.isEmpty)
-            Text(_tr('No monthly report data available.'), style: TextStyle(color: colors.textSecondary))
+            Text(
+              _tr('No monthly report data available.'),
+              style: TextStyle(color: colors.textSecondary),
+            )
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(colors.isDark ? colors.surfaceSubtle : const Color(0xFF041627)),
-                headingTextStyle: TextStyle(color: colors.isDark ? colors.textPrimary : Colors.white, fontWeight: FontWeight.bold),
+                headingRowColor: WidgetStateProperty.all(
+                  colors.isDark
+                      ? colors.surfaceSubtle
+                      : const Color(0xFF041627),
+                ),
+                headingTextStyle: TextStyle(
+                  color: colors.isDark ? colors.textPrimary : Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
                 columns: [
                   DataColumn(label: Text(_tr('Labour Name'))),
                   DataColumn(label: Text(_tr('Type'))),
@@ -1229,30 +1822,95 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   DataColumn(label: Text(_tr('Outstanding'))),
                 ],
                 rows: _monthlyReport.map((row) {
-                  return DataRow(cells: [
-                    DataCell(Text(row['name'] ?? '', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text(_tr(row['labourType'] ?? ''), style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('₹${row['dihadiRate'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('${row['totalDihadi'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('₹${row['totalEarned'] ?? 0}', style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold))),
-                    DataCell(Text('₹${row['totalPaid'] ?? 0}', style: TextStyle(color: colors.success))),
-                    DataCell(Text('₹${row['totalAdvance'] ?? 0}', style: TextStyle(color: colors.warning))),
-                    DataCell(Text('₹${row['outstanding'] ?? 0}', style: TextStyle(color: colors.error, fontWeight: FontWeight.bold))),
-                  ]);
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          row['name'] ?? '',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          _tr(row['labourType'] ?? ''),
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['dihadiRate'] ?? 0),
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${row['totalDihadi'] ?? 0}',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalEarned'] ?? 0),
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalPaid'] ?? 0),
+                          style: TextStyle(color: colors.success),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalAdvance'] ?? 0),
+                          style: TextStyle(color: colors.warning),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['outstanding'] ?? 0),
+                          style: TextStyle(
+                            color: colors.error,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
                 }).toList(),
               ),
             ),
           const SizedBox(height: 24),
-          Text(_tr('Site-Level Labour & Expense Report'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+          Text(
+            _tr('Site-Level Labour & Expense Report'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 12),
           if (_siteReport.isEmpty)
-            Text(_tr('No site report data available.'), style: TextStyle(color: colors.textSecondary))
+            Text(
+              _tr('No site report data available.'),
+              style: TextStyle(color: colors.textSecondary),
+            )
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(colors.isDark ? colors.surfaceSubtle : const Color(0xFF0453CD)),
-                headingTextStyle: TextStyle(color: colors.isDark ? colors.textPrimary : Colors.white, fontWeight: FontWeight.bold),
+                headingRowColor: WidgetStateProperty.all(
+                  colors.isDark
+                      ? colors.surfaceSubtle
+                      : const Color(0xFF0453CD),
+                ),
+                headingTextStyle: TextStyle(
+                  color: colors.isDark ? colors.textPrimary : Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
                 columns: [
                   DataColumn(label: Text(_tr('Site Name'))),
                   DataColumn(label: Text(_tr('Total Labour'))),
@@ -1265,17 +1923,73 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   DataColumn(label: Text(_tr('Total Labour Cost'))),
                 ],
                 rows: _siteReport.map((row) {
-                  return DataRow(cells: [
-                    DataCell(Text(row['siteName'] ?? '', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('${row['totalLabour'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('${row['carigar'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('${row['helper'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('${row['totalDihadi'] ?? 0}', style: TextStyle(color: colors.textPrimary))),
-                    DataCell(Text('₹${row['totalEarned'] ?? 0}', style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold))),
-                    DataCell(Text('₹${row['totalPaid'] ?? 0}', style: TextStyle(color: colors.success))),
-                    DataCell(Text('₹${row['siteKharcha'] ?? 0}', style: const TextStyle(color: Colors.purple, fontWeight: FontWeight.bold))),
-                    DataCell(Text('₹${row['totalLabourCost'] ?? 0}', style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold))),
-                  ]);
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          row['siteName'] ?? '',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${row['totalLabour'] ?? 0}',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${row['carigar'] ?? 0}',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${row['helper'] ?? 0}',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${row['totalDihadi'] ?? 0}',
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalEarned'] ?? 0),
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalPaid'] ?? 0),
+                          style: TextStyle(color: colors.success),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['siteKharcha'] ?? 0),
+                          style: const TextStyle(
+                            color: Colors.purple,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['totalLabourCost'] ?? 0),
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
                 }).toList(),
               ),
             ),
@@ -1297,7 +2011,8 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
     final contractorCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     String type = 'Carigar';
-    String? siteId = _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null);
+    String? siteId =
+        _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null);
     bool isSaving = false;
     bool obscure = true;
 
@@ -1312,18 +2027,42 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_tr('Basic Information'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
+                  Text(
+                    _tr('Basic Information'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _tr('Full Name *'))),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(labelText: _tr('Full Name *')),
+                  ),
                   const SizedBox(height: 10),
-                  TextField(controller: mobileCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: _tr('Mobile Number *'))),
+                  TextField(
+                    controller: mobileCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: _tr('Mobile Number *'),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: type,
-                    decoration: InputDecoration(labelText: _tr('Labour Type *')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Labour Type *'),
+                    ),
                     items: [
-                      DropdownMenuItem(value: 'Carigar', child: Text(_tr('Carigar'))),
-                      DropdownMenuItem(value: 'Helper', child: Text(_tr('Helper'))),
+                      DropdownMenuItem(
+                        value: 'Carigar',
+                        child: Text(_tr('Carigar')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Helper',
+                        child: Text(_tr('Helper')),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -1335,17 +2074,39 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     },
                   ),
                   const SizedBox(height: 10),
-                  TextField(controller: rateCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Daily Wage / Dihadi Rate (₹) *'))),
+                  TextField(
+                    controller: rateCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: _tr('Daily Wage / Dihadi Rate (₹) *'),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   if (_sites.isNotEmpty)
                     DropdownButtonFormField<String>(
                       value: siteId ?? _sites.first.id,
-                      decoration: InputDecoration(labelText: _tr('Assigned Group / Site *')),
-                      items: _sites.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+                      decoration: InputDecoration(
+                        labelText: _tr('Assigned Group / Site *'),
+                      ),
+                      items: _sites
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s.id,
+                              child: Text(s.name),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (val) => setModalState(() => siteId = val),
                     ),
                   const SizedBox(height: 14),
-                  Text(_tr('Login & Notification (Optional)'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
+                  Text(
+                    _tr('Login & Notification (Optional)'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: emailCtrl,
@@ -1363,8 +2124,11 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     decoration: InputDecoration(
                       labelText: _tr('Password'),
                       suffixIcon: IconButton(
-                        icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setModalState(() => obscure = !obscure),
+                        icon: Icon(
+                          obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () =>
+                            setModalState(() => obscure = !obscure),
                       ),
                     ),
                   ),
@@ -1372,21 +2136,44 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   TextField(
                     controller: confirmPassCtrl,
                     obscureText: obscure,
-                    decoration: InputDecoration(labelText: _tr('Confirm Password')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Confirm Password'),
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  Text(_tr('Additional Details'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
+                  Text(
+                    _tr('Additional Details'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  TextField(controller: addressCtrl, decoration: InputDecoration(labelText: _tr('Address'))),
+                  TextField(
+                    controller: addressCtrl,
+                    decoration: InputDecoration(labelText: _tr('Address')),
+                  ),
                   const SizedBox(height: 10),
-                  TextField(controller: contractorCtrl, decoration: InputDecoration(labelText: _tr('Contractor/Supervisor'))),
+                  TextField(
+                    controller: contractorCtrl,
+                    decoration: InputDecoration(
+                      labelText: _tr('Contractor/Supervisor'),
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  TextField(controller: notesCtrl, decoration: InputDecoration(labelText: _tr('Notes'))),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: InputDecoration(labelText: _tr('Notes')),
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_tr('Cancel'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
               ElevatedButton(
                 onPressed: isSaving
                     ? null
@@ -1399,26 +2186,42 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
 
                         if (name.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please enter labour full name')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                _tr('Please enter labour full name'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
                         if (mobile.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please enter mobile number')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Please enter mobile number')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
                         if (pass.isNotEmpty) {
                           if (pass.length < 6) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(_tr('Password must be at least 6 characters')), backgroundColor: Colors.red),
+                              SnackBar(
+                                content: Text(
+                                  _tr('Password must be at least 6 characters'),
+                                ),
+                                backgroundColor: Colors.red,
+                              ),
                             );
                             return;
                           }
                           if (pass != confirmPass) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(_tr('Passwords do not match')), backgroundColor: Colors.red),
+                              SnackBar(
+                                content: Text(_tr('Passwords do not match')),
+                                backgroundColor: Colors.red,
+                              ),
                             );
                             return;
                           }
@@ -1432,8 +2235,12 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           'email': email.isNotEmpty ? email : null,
                           'password': pass.isNotEmpty ? pass : null,
                           'labourType': type,
-                          'dihadiRate': double.tryParse(rateCtrl.text) ?? (type == 'Helper' ? 600 : 800),
-                          'siteId': siteId ?? (_sites.isNotEmpty ? _sites.first.id : null),
+                          'dihadiRate':
+                              double.tryParse(rateCtrl.text) ??
+                              (type == 'Helper' ? 600 : 800),
+                          'siteId':
+                              siteId ??
+                              (_sites.isNotEmpty ? _sites.first.id : null),
                           'address': addressCtrl.text.trim(),
                           'contractor': contractorCtrl.text.trim(),
                           'notes': notesCtrl.text.trim(),
@@ -1449,7 +2256,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(res['message'] ?? _tr('Labour registered successfully!')),
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Labour registered successfully!'),
+                              ),
                               backgroundColor: Colors.green,
                             ),
                           );
@@ -1458,14 +2268,23 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                           setModalState(() => isSaving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(res['message'] ?? _tr('Failed to save labour')),
+                              content: Text(
+                                res['message'] ?? _tr('Failed to save labour'),
+                              ),
                               backgroundColor: Colors.red,
                             ),
                           );
                         }
                       },
                 child: isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(_tr('Register Labour')),
               ),
             ],
@@ -1477,7 +2296,8 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
 
   void _showAttendanceCorrectionsModal() async {
     final colors = AppTheme.of(context);
-    List<Map<String, dynamic>> corrections = await ApiService.adminGetAttendanceCorrections(siteId: _selectedSiteId);
+    List<Map<String, dynamic>> corrections =
+        await ApiService.adminGetAttendanceCorrections(siteId: _selectedSiteId);
 
     if (!mounted) return;
 
@@ -1485,12 +2305,16 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
       context: context,
       isScrollControlled: true,
       backgroundColor: colors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) {
           return Container(
             padding: const EdgeInsets.all(20),
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.75,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -1500,9 +2324,16 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                   children: [
                     Text(
                       _tr('Attendance Corrections'),
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
                     ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
                   ],
                 ),
                 Text(
@@ -1520,17 +2351,31 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         )
                       : ListView.separated(
                           itemCount: corrections.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             final c = corrections[index];
                             final id = c['_id'].toString();
-                            final labour = c['labourId'] is Map ? c['labourId'] : {};
+                            final labour = c['labourId'] is Map
+                                ? c['labourId']
+                                : {};
                             final labourName = labour['name'] ?? 'Worker';
                             final labourCode = labour['labourId'] ?? '';
-                            final dateStr = (c['date'] ?? '').toString().split('T').first;
+                            final dateStr = (c['date'] ?? '')
+                                .toString()
+                                .split('T')
+                                .first;
                             final currentStatus = c['status'] ?? 'Absent';
-                            final requestedStatus = c['correctionRequested'] ?? 'Present';
-                            final reason = c['correctionReason'] ?? 'Correction requested';
+                            final reason =
+                                c['correctionReason'] ?? 'Correction requested';
+                            final legacyRequestedDihadi = RegExp(
+                              r'^Requested\s+(0|0\.5|1|1\.5|2)\s+Dihadi:',
+                            ).firstMatch(reason.toString())?.group(1);
+                            final requestedDihadi =
+                                c['requestedDihadi'] ?? legacyRequestedDihadi;
+                            final requestedStatus = requestedDihadi != null
+                                ? '$requestedDihadi Dihadi'
+                                : 'Not specified';
 
                             return Container(
                               padding: const EdgeInsets.all(12),
@@ -1543,23 +2388,43 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         '$labourName ($labourCode)',
-                                        style: TextStyle(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.textPrimary,
+                                        ),
                                       ),
-                                      Text(dateStr, style: TextStyle(fontSize: 12, color: colors.textMuted)),
+                                      Text(
+                                        dateStr,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colors.textMuted,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
                                     '${_tr('Current')}: $currentStatus → ${_tr('Requested')}: $requestedStatus',
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: colors.primary, fontSize: 13),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.primary,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   if (reason.isNotEmpty) ...[
                                     const SizedBox(height: 4),
-                                    Text('${_tr('Reason')}: $reason', style: TextStyle(fontSize: 12, color: colors.textSecondary)),
+                                    Text(
+                                      '${_tr('Reason')}: $reason',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
                                   ],
                                   const SizedBox(height: 10),
                                   Row(
@@ -1568,14 +2433,40 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                       OutlinedButton(
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor: Colors.red,
-                                          side: const BorderSide(color: Colors.red),
+                                          side: const BorderSide(
+                                            color: Colors.red,
+                                          ),
                                         ),
                                         onPressed: () async {
-                                          final res = await ApiService.adminReviewAttendanceCorrection(id, decision: 'Reject');
+                                          final res =
+                                              await ApiService.adminReviewAttendanceCorrection(
+                                                id,
+                                                decision: 'Rejected',
+                                              );
+                                          if (!context.mounted) return;
                                           if (res['success'] == true) {
-                                            final updated = await ApiService.adminGetAttendanceCorrections(siteId: _selectedSiteId);
-                                            setSheetState(() => corrections = updated);
+                                            final updated =
+                                                await ApiService.adminGetAttendanceCorrections(
+                                                  siteId: _selectedSiteId,
+                                                );
+                                            if (!context.mounted) return;
+                                            setSheetState(
+                                              () => corrections = updated,
+                                            );
                                             _refreshAllTabs();
+                                          } else {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  res['message']?.toString() ??
+                                                      _tr(
+                                                        'Failed to review correction',
+                                                      ),
+                                                ),
+                                              ),
+                                            );
                                           }
                                         },
                                         child: Text(_tr('Reject')),
@@ -1587,11 +2478,126 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                                           foregroundColor: Colors.white,
                                         ),
                                         onPressed: () async {
-                                          final res = await ApiService.adminReviewAttendanceCorrection(id, decision: 'Approve');
+                                          final formKey =
+                                              GlobalKey<FormState>();
+                                          double? approvedDihadi;
+                                          final newDihadi = await showDialog<double>(
+                                            context: context,
+                                            builder: (dialogContext) => AlertDialog(
+                                              title: Text(
+                                                _tr(
+                                                  'Approve attendance correction',
+                                                ),
+                                              ),
+                                              content: Form(
+                                                key: formKey,
+                                                child: TextFormField(
+                                                  initialValue:
+                                                      (requestedDihadi ??
+                                                              c['dihadi'] ??
+                                                              0)
+                                                          .toString(),
+                                                  keyboardType:
+                                                      const TextInputType.numberWithOptions(
+                                                        decimal: true,
+                                                      ),
+                                                  decoration: InputDecoration(
+                                                    labelText: _tr(
+                                                      'Approved Dihadi',
+                                                    ),
+                                                    helperText: _tr(
+                                                      'Allowed values: 0, 0.5, 1, 1.5, or 2',
+                                                    ),
+                                                  ),
+                                                  validator: (value) {
+                                                    final parsed =
+                                                        double.tryParse(
+                                                          value?.trim() ?? '',
+                                                        );
+                                                    if (parsed == null ||
+                                                        !const [
+                                                          0.0,
+                                                          0.5,
+                                                          1.0,
+                                                          1.5,
+                                                          2.0,
+                                                        ].contains(parsed)) {
+                                                      return _tr(
+                                                        'Enter a valid Dihadi value',
+                                                      );
+                                                    }
+                                                    return null;
+                                                  },
+                                                  onSaved: (value) {
+                                                    approvedDihadi =
+                                                        double.tryParse(
+                                                          value?.trim() ?? '',
+                                                        );
+                                                  },
+                                                ),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                        dialogContext,
+                                                      ),
+                                                  child: Text(_tr('Cancel')),
+                                                ),
+                                                ElevatedButton(
+                                                  onPressed: () {
+                                                    if (formKey.currentState
+                                                            ?.validate() !=
+                                                        true) {
+                                                      return;
+                                                    }
+                                                    formKey.currentState!
+                                                        .save();
+                                                    Navigator.pop(
+                                                      dialogContext,
+                                                      approvedDihadi,
+                                                    );
+                                                  },
+                                                  child: Text(_tr('Approve')),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (newDihadi == null ||
+                                              !context.mounted) {
+                                            return;
+                                          }
+
+                                          final res =
+                                              await ApiService.adminReviewAttendanceCorrection(
+                                                id,
+                                                decision: 'Approved',
+                                                newDihadi: newDihadi,
+                                              );
+                                          if (!context.mounted) return;
                                           if (res['success'] == true) {
-                                            final updated = await ApiService.adminGetAttendanceCorrections(siteId: _selectedSiteId);
-                                            setSheetState(() => corrections = updated);
+                                            final updated =
+                                                await ApiService.adminGetAttendanceCorrections(
+                                                  siteId: _selectedSiteId,
+                                                );
+                                            if (!context.mounted) return;
+                                            setSheetState(
+                                              () => corrections = updated,
+                                            );
                                             _refreshAllTabs();
+                                          } else {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  res['message']?.toString() ??
+                                                      _tr(
+                                                        'Failed to review correction',
+                                                      ),
+                                                ),
+                                              ),
+                                            );
                                           }
                                         },
                                         child: Text(_tr('Approve')),
@@ -1615,7 +2621,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
   void _showRecordPaymentModal() {
     final amountCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
-    String? selectedLabourId = _labours.isNotEmpty ? _labours.first['_id'].toString() : null;
+    String? selectedLabourId = _labours.isNotEmpty
+        ? _labours.first['_id'].toString()
+        : null;
     String pmtType = 'Wage Payment';
     String pmtMethod = 'Cash';
     bool isSaving = false;
@@ -1632,57 +2640,107 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                 children: [
                   DropdownButtonFormField<String>(
                     value: selectedLabourId,
-                    decoration: InputDecoration(labelText: _tr('Select Labour *')),
-                    items: _labours.map((l) => DropdownMenuItem(value: l['_id'].toString(), child: Text(l['name']))).toList(),
-                    onChanged: (val) => setModalState(() => selectedLabourId = val),
+                    decoration: InputDecoration(
+                      labelText: _tr('Select Labour *'),
+                    ),
+                    items: _labours
+                        .map(
+                          (l) => DropdownMenuItem(
+                            value: l['_id'].toString(),
+                            child: Text(l['name']),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) =>
+                        setModalState(() => selectedLabourId = val),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: pmtType,
-                    decoration: InputDecoration(labelText: _tr('Payment Type *')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Payment Type *'),
+                    ),
                     items: [
-                      DropdownMenuItem(value: 'Wage Payment', child: Text(_tr('Wage Payment'))),
-                      DropdownMenuItem(value: 'Advance', child: Text(_tr('Advance'))),
-                      DropdownMenuItem(value: 'Deduction', child: Text(_tr('Deduction'))),
-                      DropdownMenuItem(value: 'Adjustment', child: Text(_tr('Adjustment'))),
+                      DropdownMenuItem(
+                        value: 'Wage Payment',
+                        child: Text(_tr('Wage Payment')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Advance',
+                        child: Text(_tr('Advance')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Deduction',
+                        child: Text(_tr('Deduction')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Adjustment',
+                        child: Text(_tr('Adjustment')),
+                      ),
                     ],
                     onChanged: (val) => setModalState(() => pmtType = val!),
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Amount (₹) *'))),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: _tr('Amount (₹) *')),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: pmtMethod,
-                    decoration: InputDecoration(labelText: _tr('Payment Method')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Payment Method'),
+                    ),
                     items: [
                       DropdownMenuItem(value: 'Cash', child: Text(_tr('Cash'))),
                       DropdownMenuItem(value: 'UPI', child: Text(_tr('UPI'))),
-                      DropdownMenuItem(value: 'Bank Transfer', child: Text(_tr('Bank Transfer'))),
-                      DropdownMenuItem(value: 'Cheque', child: Text(_tr('Cheque'))),
+                      DropdownMenuItem(
+                        value: 'Bank Transfer',
+                        child: Text(_tr('Bank Transfer')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Cheque',
+                        child: Text(_tr('Cheque')),
+                      ),
                     ],
                     onChanged: (val) => setModalState(() => pmtMethod = val!),
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: notesCtrl, decoration: InputDecoration(labelText: _tr('Notes / Description'))),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: InputDecoration(
+                      labelText: _tr('Notes / Description'),
+                    ),
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_tr('Cancel'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
               ElevatedButton(
                 onPressed: isSaving
                     ? null
                     : () async {
                         if (selectedLabourId == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please select a labourer')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Please select a labourer')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
                         final amt = double.tryParse(amountCtrl.text) ?? 0;
                         if (amt <= 0) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please enter a valid amount')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Please enter a valid amount')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
@@ -1691,7 +2749,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
 
                         final res = await ApiService.recordLabourPayment({
                           'labourId': selectedLabourId,
-                          'siteId': _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null),
+                          'siteId':
+                              _selectedSiteId ??
+                              (_sites.isNotEmpty ? _sites.first.id : null),
                           'amount': amt,
                           'paymentType': pmtType,
                           'paymentMethod': pmtMethod,
@@ -1703,18 +2763,37 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         if (res['success'] == true) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Payment recorded successfully!')), backgroundColor: Colors.green),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Payment recorded successfully!'),
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
                           );
                           _refreshAllTabs();
                         } else {
                           setModalState(() => isSaving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Failed to record payment')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Failed to record payment'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                         }
                       },
                 child: isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(_tr('Record Payment')),
               ),
             ],
@@ -1746,36 +2825,74 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                     decoration: InputDecoration(labelText: _tr('Category *')),
                     items: [
                       DropdownMenuItem(value: 'Food', child: Text(_tr('Food'))),
-                      DropdownMenuItem(value: 'Tea/Water', child: Text(_tr('Tea/Water'))),
-                      DropdownMenuItem(value: 'Transportation', child: Text(_tr('Transportation'))),
-                      DropdownMenuItem(value: 'Accommodation', child: Text(_tr('Accommodation'))),
-                      DropdownMenuItem(value: 'Tools', child: Text(_tr('Tools'))),
-                      DropdownMenuItem(value: 'Safety Equipment', child: Text(_tr('Safety Equipment'))),
-                      DropdownMenuItem(value: 'Medical', child: Text(_tr('Medical'))),
-                      DropdownMenuItem(value: 'Other', child: Text(_tr('Other'))),
+                      DropdownMenuItem(
+                        value: 'Tea/Water',
+                        child: Text(_tr('Tea/Water')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Transportation',
+                        child: Text(_tr('Transportation')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Accommodation',
+                        child: Text(_tr('Accommodation')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Tools',
+                        child: Text(_tr('Tools')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Safety Equipment',
+                        child: Text(_tr('Safety Equipment')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Medical',
+                        child: Text(_tr('Medical')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Other',
+                        child: Text(_tr('Other')),
+                      ),
                     ],
                     onChanged: (val) => setModalState(() => category = val!),
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Amount (₹) *'))),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: _tr('Amount (₹) *')),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: pmtMethod,
-                    decoration: InputDecoration(labelText: _tr('Payment Method')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Payment Method'),
+                    ),
                     items: [
                       DropdownMenuItem(value: 'Cash', child: Text(_tr('Cash'))),
                       DropdownMenuItem(value: 'UPI', child: Text(_tr('UPI'))),
-                      DropdownMenuItem(value: 'Bank Transfer', child: Text(_tr('Bank Transfer'))),
+                      DropdownMenuItem(
+                        value: 'Bank Transfer',
+                        child: Text(_tr('Bank Transfer')),
+                      ),
                     ],
                     onChanged: (val) => setModalState(() => pmtMethod = val!),
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: descCtrl, decoration: InputDecoration(labelText: _tr('Description / Notes'))),
+                  TextField(
+                    controller: descCtrl,
+                    decoration: InputDecoration(
+                      labelText: _tr('Description / Notes'),
+                    ),
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_tr('Cancel'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
               ElevatedButton(
                 onPressed: isSaving
                     ? null
@@ -1783,7 +2900,10 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         final amt = double.tryParse(amountCtrl.text) ?? 0;
                         if (amt <= 0) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please enter a valid amount')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Please enter a valid amount')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
@@ -1791,7 +2911,9 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         setModalState(() => isSaving = true);
 
                         final res = await ApiService.recordLabourExpense({
-                          'siteId': _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null),
+                          'siteId':
+                              _selectedSiteId ??
+                              (_sites.isNotEmpty ? _sites.first.id : null),
                           'category': category,
                           'amount': amt,
                           'paymentMethod': pmtMethod,
@@ -1803,18 +2925,37 @@ class _LabourMainScreenState extends State<LabourMainScreen> with SingleTickerPr
                         if (res['success'] == true) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Site kharcha saved successfully!')), backgroundColor: Colors.green),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Site kharcha saved successfully!'),
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
                           );
                           _refreshAllTabs();
                         } else {
                           setModalState(() => isSaving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Failed to save site kharcha')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Failed to save site kharcha'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                         }
                       },
                 child: isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(_tr('Save Kharcha')),
               ),
             ],

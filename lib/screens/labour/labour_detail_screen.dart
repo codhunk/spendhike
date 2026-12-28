@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../models/app_models.dart';
 import '../../services/api_service.dart';
 import '../../services/data_sync_notifier.dart';
 import '../../services/app_settings.dart';
@@ -14,7 +15,8 @@ class LabourDetailScreen extends StatefulWidget {
   State<LabourDetailScreen> createState() => _LabourDetailScreenState();
 }
 
-class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTickerProviderStateMixin {
+class _LabourDetailScreenState extends State<LabourDetailScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
   Map<String, dynamic>? _labourData;
@@ -35,6 +37,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
 
   @override
   void dispose() {
+    DataSyncNotifier.instance.removeListener(_loadData);
     _tabController.dispose();
     super.dispose();
   }
@@ -43,9 +46,15 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
     if (!mounted) return;
     setState(() => _isLoading = true);
 
-    final ledgerData = await ApiService.getLabourLedger(widget.labourId);
-    final attData = await ApiService.getAttendance(labourId: widget.labourId);
-    final pmtData = await ApiService.getLabourPayments(widget.labourId);
+    final results = await Future.wait([
+      ApiService.getLabourLedger(widget.labourId),
+      ApiService.getAttendance(labourId: widget.labourId),
+      ApiService.getLabourPayments(widget.labourId),
+    ]);
+
+    final ledgerData = results[0] as Map<String, dynamic>?;
+    final attData = results[1] as List<Map<String, dynamic>>;
+    final pmtData = results[2] as List<Map<String, dynamic>>;
 
     if (mounted) {
       setState(() {
@@ -70,16 +79,33 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
         if (_isLoading) {
           return Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            appBar: AppBar(title: Text(_tr('Labour Details'), style: TextStyle(color: colors.textPrimary))),
-            body: Center(child: CircularProgressIndicator(color: colors.primary)),
+            appBar: AppBar(
+              title: Text(
+                _tr('Labour Details'),
+                style: TextStyle(color: colors.textPrimary),
+              ),
+            ),
+            body: Center(
+              child: CircularProgressIndicator(color: colors.primary),
+            ),
           );
         }
 
         if (_labourData == null) {
           return Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            appBar: AppBar(title: Text(_tr('Labour Details'), style: TextStyle(color: colors.textPrimary))),
-            body: Center(child: Text(_tr('Labour not found'), style: TextStyle(color: colors.textSecondary))),
+            appBar: AppBar(
+              title: Text(
+                _tr('Labour Details'),
+                style: TextStyle(color: colors.textPrimary),
+              ),
+            ),
+            body: Center(
+              child: Text(
+                _tr('Labour not found'),
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ),
           );
         }
 
@@ -88,7 +114,9 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
         final mobile = _labourData!['mobileNumber'] ?? 'N/A';
         final dihadiRate = _labourData!['dihadiRate'] ?? 0;
         final customId = _labourData!['labourId'] ?? '';
-        final siteName = (_labourData!['siteId'] is Map) ? _labourData!['siteId']['name'] : 'Assigned Site';
+        final siteName = (_labourData!['siteId'] is Map)
+            ? _labourData!['siteId']['name']
+            : 'Assigned Site';
         final isCarigar = labourType == 'Carigar';
 
         final totalDihadi = _summary?['totalDihadi'] ?? 0;
@@ -101,8 +129,13 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: AppBar(
-            backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
-            title: Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.textPrimary)),
+            backgroundColor:
+                Theme.of(context).appBarTheme.backgroundColor ?? colors.surface,
+            title: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.textPrimary),
+            ),
             actions: [
               PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert, color: colors.textPrimary),
@@ -121,7 +154,11 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 18, color: colors.primary),
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: colors.primary,
+                        ),
                         const SizedBox(width: 8),
                         Text(_tr('Edit Details')),
                       ],
@@ -131,7 +168,11 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                     value: 'reset_password',
                     child: Row(
                       children: [
-                        const Icon(Icons.lock_reset, size: 18, color: Colors.amber),
+                        const Icon(
+                          Icons.lock_reset,
+                          size: 18,
+                          color: Colors.amber,
+                        ),
                         const SizedBox(width: 8),
                         Text(_tr('Reset Password')),
                       ],
@@ -146,7 +187,8 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                               ? Icons.block
                               : Icons.check_circle_outline,
                           size: 18,
-                          color: (_labourData?['status'] ?? 'Active') == 'Active'
+                          color:
+                              (_labourData?['status'] ?? 'Active') == 'Active'
                               ? Colors.red
                               : Colors.green,
                         ),
@@ -236,17 +278,23 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
         children: [
           // Profile Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: isCarigar ? const Color(0xFF0453CD).withValues(alpha: 0.1) : const Color(0xFF10B981).withValues(alpha: 0.1),
+                    backgroundColor: isCarigar
+                        ? const Color(0xFF0453CD).withValues(alpha: 0.1)
+                        : const Color(0xFF10B981).withValues(alpha: 0.1),
                     child: Icon(
                       isCarigar ? Icons.engineering : Icons.handyman,
-                      color: isCarigar ? const Color(0xFF0453CD) : const Color(0xFF10B981),
+                      color: isCarigar
+                          ? const Color(0xFF0453CD)
+                          : const Color(0xFF10B981),
                       size: 24,
                     ),
                   ),
@@ -259,17 +307,34 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 8,
                           children: [
-                            Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: isCarigar ? const Color(0xFF0453CD).withValues(alpha: 0.1) : const Color(0xFF10B981).withValues(alpha: 0.1),
+                                color: isCarigar
+                                    ? const Color(
+                                        0xFF0453CD,
+                                      ).withValues(alpha: 0.1)
+                                    : const Color(
+                                        0xFF10B981,
+                                      ).withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 _tr(labourType),
                                 style: TextStyle(
-                                  color: isCarigar ? const Color(0xFF0453CD) : const Color(0xFF10B981),
+                                  color: isCarigar
+                                      ? const Color(0xFF0453CD)
+                                      : const Color(0xFF10B981),
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11,
                                 ),
@@ -278,8 +343,23 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Text('ID: $customId • ${_tr('Site/Project')}: $siteName', style: TextStyle(color: colors.textMuted, fontSize: 12), overflow: TextOverflow.ellipsis),
-                        Text('${_tr('Mobile Number')}: $mobile • ${_tr('Rate')}: ₹$dihadiRate / ${_tr('Dihadi')}', style: TextStyle(color: colors.textPrimary, fontSize: 12, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
+                        Text(
+                          'ID: $customId • ${_tr('Site/Project')}: $siteName',
+                          style: TextStyle(
+                            color: colors.textMuted,
+                            fontSize: 12,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          '${_tr('Mobile Number')}: $mobile • ${_tr('Rate')}: ${formatCompactCurrency(dihadiRate)} / ${_tr('Dihadi')}',
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -290,7 +370,14 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
           const SizedBox(height: 16),
 
           // Financial Summary Cards - Responsive
-          Text(_tr('Financial Summary'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+          Text(
+            _tr('Financial Summary'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -306,12 +393,42 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                 mainAxisSpacing: 12,
                 childAspectRatio: ratio,
                 children: [
-                  _buildSummaryTile(_tr('Total Dihadi'), '$totalDihadi ${_tr('Dihadi')}', Icons.calendar_today, Colors.blue),
-                  _buildSummaryTile(_tr('Total Earned'), '₹$totalEarned', Icons.monetization_on, Colors.indigo),
-                  _buildSummaryTile(_tr('Total Paid'), '₹$totalPaid', Icons.check_circle, Colors.green),
-                  _buildSummaryTile(_tr('Total Advance'), '₹$totalAdvance', Icons.payment, Colors.orange),
-                  _buildSummaryTile(_tr('Total Deduction'), '₹$totalDeduction', Icons.remove_circle_outline, Colors.purple),
-                  _buildSummaryTile(_tr('Outstanding Balance'), '₹$outstanding', Icons.account_balance_wallet, outstanding > 0 ? Colors.red : Colors.green),
+                  _buildSummaryTile(
+                    _tr('Total Dihadi'),
+                    '$totalDihadi ${_tr('Dihadi')}',
+                    Icons.calendar_today,
+                    Colors.blue,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Total Earned'),
+                    formatCompactCurrency(totalEarned),
+                    Icons.monetization_on,
+                    Colors.indigo,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Total Paid'),
+                    formatCompactCurrency(totalPaid),
+                    Icons.check_circle,
+                    Colors.green,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Total Advance'),
+                    formatCompactCurrency(totalAdvance),
+                    Icons.payment,
+                    Colors.orange,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Total Deduction'),
+                    formatCompactCurrency(totalDeduction),
+                    Icons.remove_circle_outline,
+                    Colors.purple,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Outstanding Balance'),
+                    formatCompactCurrency(outstanding),
+                    Icons.account_balance_wallet,
+                    outstanding > 0 ? Colors.red : Colors.green,
+                  ),
                 ],
               );
             },
@@ -321,7 +438,12 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
     );
   }
 
-  Widget _buildSummaryTile(String title, String value, IconData icon, Color color) {
+  Widget _buildSummaryTile(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     final colors = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -343,12 +465,24 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(title, style: TextStyle(fontSize: 9, color: colors.textMuted), overflow: TextOverflow.ellipsis, maxLines: 1),
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 9, color: colors.textMuted),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -369,8 +503,14 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
       scrollDirection: Axis.horizontal,
       child: SingleChildScrollView(
         child: DataTable(
-          headingRowColor: WidgetStateProperty.all(colors.isDark ? colors.surfaceSubtle : const Color(0xFF041627)),
-          headingTextStyle: TextStyle(color: colors.isDark ? colors.textPrimary : Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+          headingRowColor: WidgetStateProperty.all(
+            colors.isDark ? colors.surfaceSubtle : const Color(0xFF041627),
+          ),
+          headingTextStyle: TextStyle(
+            color: colors.isDark ? colors.textPrimary : Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
           columns: [
             DataColumn(label: Text(_tr('Date'))),
             DataColumn(label: Text(_tr('Description'))),
@@ -386,27 +526,113 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
           rows: _ledger.map((row) {
             final dateStr = (row['date'] ?? '').toString().split('T').first;
             final desc = row['description'] ?? '';
-            final dihadi = row['dihadi'] != null ? row['dihadi'].toString() : '-';
-            final rate = row['rate'] != null ? '₹${row['rate']}' : '-';
-            final earned = row['earnedAmount'] > 0 ? '₹${row['earnedAmount']}' : '-';
-            final pmt = row['payment'] > 0 ? '₹${row['payment']}' : '-';
-            final adv = row['advance'] > 0 ? '₹${row['advance']}' : '-';
-            final ded = row['deduction'] > 0 ? '₹${row['deduction']}' : '-';
-            final adj = row['adjustment'] != 0 ? '₹${row['adjustment']}' : '-';
-            final bal = '₹${row['balance'] ?? 0}';
+            final dihadi = row['dihadi'] != null
+                ? row['dihadi'].toString()
+                : '-';
+            final rate = row['rate'] != null
+                ? formatCompactCurrency(row['rate'])
+                : '-';
+            final earned = row['earnedAmount'] > 0
+                ? formatCompactCurrency(row['earnedAmount'])
+                : '-';
+            final pmt = row['payment'] > 0
+                ? formatCompactCurrency(row['payment'])
+                : '-';
+            final adv = row['advance'] > 0
+                ? formatCompactCurrency(row['advance'])
+                : '-';
+            final ded = row['deduction'] > 0
+                ? formatCompactCurrency(row['deduction'])
+                : '-';
+            final adj = row['adjustment'] != 0
+                ? formatCompactCurrency(row['adjustment'])
+                : '-';
+            final bal = formatCompactCurrency(row['balance'] ?? 0);
 
-            return DataRow(cells: [
-              DataCell(Text(dateStr, style: TextStyle(fontSize: 12, color: colors.textPrimary))),
-              DataCell(Text(desc, style: TextStyle(fontSize: 12, color: colors.textPrimary))),
-              DataCell(Text(dihadi, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textPrimary))),
-              DataCell(Text(rate, style: TextStyle(fontSize: 12, color: colors.textPrimary))),
-              DataCell(Text(earned, style: const TextStyle(fontSize: 12, color: Colors.indigo, fontWeight: FontWeight.w600))),
-              DataCell(Text(pmt, style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600))),
-              DataCell(Text(adv, style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.w600))),
-              DataCell(Text(ded, style: const TextStyle(fontSize: 12, color: Colors.purple))),
-              DataCell(Text(adj, style: TextStyle(fontSize: 12, color: colors.textPrimary))),
-              DataCell(Text(bal, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colors.primary))),
-            ]);
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    dateStr,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    desc,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    dihadi,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    rate,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    earned,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.indigo,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    pmt,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    adv,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    ded,
+                    style: const TextStyle(fontSize: 12, color: Colors.purple),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    adj,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    bal,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            );
           }).toList(),
         ),
       ),
@@ -433,11 +659,28 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: const Color(0xFF0453CD).withValues(alpha: 0.1),
-              child: Text('$dihadi', style: const TextStyle(color: Color(0xFF0453CD), fontWeight: FontWeight.bold)),
+              child: Text(
+                '$dihadi',
+                style: const TextStyle(
+                  color: Color(0xFF0453CD),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-            title: Text('${_tr('Date')}: $dateStr', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            subtitle: Text('${_tr('Earned Amount')}: ₹$earned'),
-            trailing: Text('$dihadi ${_tr('Dihadi')}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0453CD))),
+            title: Text(
+              '${_tr('Date')}: $dateStr',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            subtitle: Text(
+              '${_tr('Earned Amount')}: ${formatCompactCurrency(earned)}',
+            ),
+            trailing: Text(
+              '$dihadi ${_tr('Dihadi')}',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0453CD),
+              ),
+            ),
           ),
         );
       },
@@ -467,15 +710,30 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
         return Card(
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: isAdvance ? Colors.orange.withValues(alpha: 0.1) : Colors.green.withValues(alpha: 0.1),
+              backgroundColor: isAdvance
+                  ? Colors.orange.withValues(alpha: 0.1)
+                  : Colors.green.withValues(alpha: 0.1),
               child: Icon(
                 isAdvance ? Icons.payment : Icons.check_circle,
                 color: isAdvance ? Colors.orange : Colors.green,
               ),
             ),
-            title: Text('${_tr(pmtType)} (₹$amount)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
-            subtitle: Text('$dateStr • ${_tr('Payment Method')}: ${_tr(method)}${notes.isNotEmpty ? ' • $notes' : ''}', overflow: TextOverflow.ellipsis),
-            trailing: Text('₹$amount', style: TextStyle(fontWeight: FontWeight.bold, color: isAdvance ? Colors.orange : Colors.green)),
+            title: Text(
+              '${_tr(pmtType)} (${formatCompactCurrency(amount)})',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '$dateStr • ${_tr('Payment Method')}: ${_tr(method)}${notes.isNotEmpty ? ' • $notes' : ''}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Text(
+              formatCompactCurrency(amount),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isAdvance ? Colors.orange : Colors.green,
+              ),
+            ),
           ),
         );
       },
@@ -487,10 +745,16 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
   void _showEditLabourModal() {
     if (_labourData == null) return;
     final nameCtrl = TextEditingController(text: _labourData!['name'] ?? '');
-    final mobileCtrl = TextEditingController(text: _labourData!['mobileNumber'] ?? '');
+    final mobileCtrl = TextEditingController(
+      text: _labourData!['mobileNumber'] ?? '',
+    );
     final emailCtrl = TextEditingController(text: _labourData!['email'] ?? '');
-    final rateCtrl = TextEditingController(text: (_labourData!['dihadiRate'] ?? 0).toString());
-    final addressCtrl = TextEditingController(text: _labourData!['address'] ?? '');
+    final rateCtrl = TextEditingController(
+      text: (_labourData!['dihadiRate'] ?? 0).toString(),
+    );
+    final addressCtrl = TextEditingController(
+      text: _labourData!['address'] ?? '',
+    );
     String type = _labourData!['labourType'] ?? 'Helper';
     String status = _labourData!['status'] ?? 'Active';
     bool isSaving = false;
@@ -505,18 +769,41 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(controller: nameCtrl, decoration: InputDecoration(labelText: _tr('Full Name *'))),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(labelText: _tr('Full Name *')),
+                  ),
                   const SizedBox(height: 12),
-                  TextField(controller: mobileCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: _tr('Mobile Number *'))),
+                  TextField(
+                    controller: mobileCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: _tr('Mobile Number *'),
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: _tr('Email Address'))),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: _tr('Email Address'),
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: type,
-                    decoration: InputDecoration(labelText: _tr('Labour Type *')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Labour Type *'),
+                    ),
                     items: [
-                      DropdownMenuItem(value: 'Carigar', child: Text(_tr('Carigar'))),
-                      DropdownMenuItem(value: 'Helper', child: Text(_tr('Helper'))),
+                      DropdownMenuItem(
+                        value: 'Carigar',
+                        child: Text(_tr('Carigar')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Helper',
+                        child: Text(_tr('Helper')),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -525,14 +812,28 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: rateCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Dihadi Rate (₹) *'))),
+                  TextField(
+                    controller: rateCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: _tr('Dihadi Rate (₹) *'),
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: status,
-                    decoration: InputDecoration(labelText: _tr('Account Status *')),
+                    decoration: InputDecoration(
+                      labelText: _tr('Account Status *'),
+                    ),
                     items: [
-                      DropdownMenuItem(value: 'Active', child: Text(_tr('Active'))),
-                      DropdownMenuItem(value: 'Inactive', child: Text(_tr('Inactive'))),
+                      DropdownMenuItem(
+                        value: 'Active',
+                        child: Text(_tr('Active')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Inactive',
+                        child: Text(_tr('Inactive')),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -541,50 +842,79 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: addressCtrl, decoration: InputDecoration(labelText: _tr('Address'))),
+                  TextField(
+                    controller: addressCtrl,
+                    decoration: InputDecoration(labelText: _tr('Address')),
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_tr('Cancel'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
               ElevatedButton(
                 onPressed: isSaving
                     ? null
                     : () async {
                         if (nameCtrl.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Please enter full name')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Please enter full name')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
 
                         setModalState(() => isSaving = true);
-                        final res = await ApiService.adminUpdateLabour(widget.labourId, {
-                          'name': nameCtrl.text.trim(),
-                          'mobileNumber': mobileCtrl.text.trim(),
-                          'email': emailCtrl.text.trim(),
-                          'labourType': type,
-                          'dihadiRate': double.tryParse(rateCtrl.text) ?? 800,
-                          'address': addressCtrl.text.trim(),
-                          'status': status,
-                        });
+                        final res = await ApiService.adminUpdateLabour(
+                          widget.labourId,
+                          {
+                            'name': nameCtrl.text.trim(),
+                            'mobileNumber': mobileCtrl.text.trim(),
+                            'email': emailCtrl.text.trim(),
+                            'labourType': type,
+                            'dihadiRate': double.tryParse(rateCtrl.text) ?? 800,
+                            'address': addressCtrl.text.trim(),
+                            'status': status,
+                          },
+                        );
 
                         if (!context.mounted) return;
                         if (res['success'] == true) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Updated successfully!')), backgroundColor: Colors.green),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ?? _tr('Updated successfully!'),
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
                           );
                           _loadData();
                         } else {
                           setModalState(() => isSaving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Failed to update')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ?? _tr('Failed to update'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                         }
                       },
                 child: isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(_tr('Save Changes')),
               ),
             ],
@@ -616,8 +946,11 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                     decoration: InputDecoration(
                       labelText: _tr('New Password *'),
                       suffixIcon: IconButton(
-                        icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setModalState(() => obscure = !obscure),
+                        icon: Icon(
+                          obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () =>
+                            setModalState(() => obscure = !obscure),
                       ),
                     ),
                   ),
@@ -633,7 +966,10 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_tr('Cancel'))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
               ElevatedButton(
                 onPressed: isSaving
                     ? null
@@ -642,35 +978,66 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
                         final confP = confirmPassCtrl.text.trim();
                         if (newP.isEmpty || newP.length < 6) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Password must be at least 6 characters')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                _tr('Password must be at least 6 characters'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
                         if (newP != confP) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_tr('Passwords do not match')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(_tr('Passwords do not match')),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                           return;
                         }
 
                         setModalState(() => isSaving = true);
-                        final res = await ApiService.adminResetLabourPassword(widget.labourId, newP, confP);
+                        final res = await ApiService.adminResetLabourPassword(
+                          widget.labourId,
+                          newP,
+                          confP,
+                        );
 
                         if (!context.mounted) return;
                         if (res['success'] == true) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Password reset successfully!')), backgroundColor: Colors.green),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Password reset successfully!'),
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
                           );
                         } else {
                           setModalState(() => isSaving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? _tr('Failed to reset password')), backgroundColor: Colors.red),
+                            SnackBar(
+                              content: Text(
+                                res['message'] ??
+                                    _tr('Failed to reset password'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
                           );
                         }
                       },
                 child: isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : Text(_tr('Reset Password')),
               ),
             ],
@@ -684,20 +1051,27 @@ class _LabourDetailScreenState extends State<LabourDetailScreen> with SingleTick
     final currentStatus = _labourData?['status'] ?? 'Active';
     final targetStatus = currentStatus == 'Active' ? 'Inactive' : 'Active';
 
-    final res = await ApiService.adminUpdateLabour(widget.labourId, {'status': targetStatus});
+    final res = await ApiService.adminUpdateLabour(widget.labourId, {
+      'status': targetStatus,
+    });
     if (!mounted) return;
 
     if (res['success'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${_tr('Account status updated to')} ${_tr(targetStatus)}'),
+          content: Text(
+            '${_tr('Account status updated to')} ${_tr(targetStatus)}',
+          ),
           backgroundColor: Colors.green,
         ),
       );
       _loadData();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res['message'] ?? _tr('Failed to update status')), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(res['message'] ?? _tr('Failed to update status')),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

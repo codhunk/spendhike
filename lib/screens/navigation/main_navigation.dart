@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/app_settings.dart';
 import '../../services/api_service.dart';
 import '../../services/data_sync_notifier.dart';
@@ -12,7 +14,6 @@ import '../labour/labour_main_screen.dart';
 import '../reports/reports_screen.dart';
 import '../../widgets/language_switcher.dart';
 import '../../widgets/theme_switcher.dart';
-import '../../config/app_theme.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -25,10 +26,21 @@ class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
   bool _sidebarExpanded = true;
   final TextEditingController _searchController = TextEditingController();
+  Future<int>? _pendingCountFuture;
+
+  // Lazy-loaded tab tracking so inactive tabs don't build until first visited,
+  // and once visited stay mounted in IndexedStack for 0ms instant switching.
+  List<bool>? _visitedTabs;
+  List<bool> get _safeVisitedTabs =>
+      _visitedTabs ??= [true, false, false, false, false];
+
+  Future<int> get _safePendingCountFuture =>
+      _pendingCountFuture ??= ApiService.getPendingInvitationCount();
 
   @override
   void initState() {
     super.initState();
+    _pendingCountFuture = ApiService.getPendingInvitationCount();
     DataSyncNotifier.instance.addListener(_onDataSyncChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (ApiService.currentUser?.role == 'Labour') {
@@ -39,8 +51,21 @@ class _MainNavigationState extends State<MainNavigation> {
 
   void _onDataSyncChanged() {
     if (mounted) {
-      setState(() {});
+      setState(() {
+        _pendingCountFuture = ApiService.getPendingInvitationCount();
+      });
     }
+  }
+
+  void _selectTab(int index) {
+    if (_selectedIndex == index) return;
+    setState(() {
+      _selectedIndex = index;
+      final tabs = _safeVisitedTabs;
+      if (index >= 0 && index < tabs.length) {
+        tabs[index] = true;
+      }
+    });
   }
 
   static const _navItems = [
@@ -53,23 +78,29 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   void dispose() {
+    DataSyncNotifier.instance.removeListener(_onDataSyncChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final isDesktop = width > 900;
+    final width = ResponsiveUtils.widthOf(context);
+    final isDesktop = width >= 900;
+    final isTablet = width >= 600 && width < 900;
 
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, child) {
         final colors = AppTheme.of(context);
         return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: isDesktop ? null : _buildAppBar(),
-          body: isDesktop ? _buildDesktopLayout() : _buildMobileBody(),
+          backgroundColor: colors.background,
+          appBar: isDesktop ? null : _buildAppBar(width),
+          body: isDesktop
+              ? _buildDesktopLayout()
+              : isTablet
+                  ? _buildTabletLayout()
+                  : _buildBody(),
           floatingActionButton: isDesktop
               ? null
               : (_selectedIndex == 0 || _selectedIndex == 1)
@@ -77,22 +108,63 @@ class _MainNavigationState extends State<MainNavigation> {
                       onPressed: _openNewTransaction,
                       backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      child: const Icon(Icons.add, size: 32),
+                      elevation: 3,
+                      child: const Icon(Icons.add, size: 28),
                     )
                   : null,
-          bottomNavigationBar: isDesktop ? null : _buildBottomNavigationBar(),
+          bottomNavigationBar: (isDesktop || isTablet) ? null : _buildBottomNavigationBar(),
         );
       },
     );
   }
 
-  // ─── Desktop Layout ──────────────────────────────────────────────────────────
+  // ─── Tablet Layout (600px - 899px) ───────────────────────────────────────────
+
+  Widget _buildTabletLayout() {
+    final colors = AppTheme.of(context);
+    return Row(
+      children: [
+        NavigationRail(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _selectTab,
+          labelType: NavigationRailLabelType.all,
+          backgroundColor: colors.surface,
+          indicatorColor: colors.primary.withValues(alpha: 0.14),
+          selectedIconTheme: IconThemeData(color: colors.primary),
+          unselectedIconTheme: IconThemeData(color: colors.textSecondary),
+          selectedLabelTextStyle: TextStyle(
+            color: colors.primary,
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
+          ),
+          unselectedLabelTextStyle: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 11,
+          ),
+          destinations: _navItems
+              .map(
+                (item) => NavigationRailDestination(
+                  icon: Icon(item.icon),
+                  selectedIcon: Icon(item.activeIcon),
+                  label: Text(AppSettings.instance.tr(item.label)),
+                ),
+              )
+              .toList(),
+        ),
+        VerticalDivider(width: 1, color: colors.border),
+        Expanded(child: _buildBody()),
+      ],
+    );
+  }
+
+  // ─── Desktop Layout (>= 900px) ───────────────────────────────────────────────
 
   Widget _buildDesktopLayout() {
+    final colors = AppTheme.of(context);
     return Row(
       children: [
         _buildSidebar(),
-        const VerticalDivider(width: 1),
+        VerticalDivider(width: 1, color: colors.border),
         Expanded(
           child: Column(
             children: [
@@ -107,11 +179,14 @@ class _MainNavigationState extends State<MainNavigation> {
 
   Widget _buildDesktopAppBar() {
     final colors = AppTheme.of(context);
+    final userName = ApiService.currentUser?.name ?? 'User';
+    final initial = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
-        color: Theme.of(context).appBarTheme.backgroundColor,
+        color: colors.surface,
         border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Row(
@@ -119,7 +194,7 @@ class _MainNavigationState extends State<MainNavigation> {
           Text(
             AppSettings.instance.tr(_navItems[_selectedIndex].label),
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
               color: colors.textPrimary,
             ),
@@ -133,27 +208,32 @@ class _MainNavigationState extends State<MainNavigation> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.primary,
                 foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
           const SizedBox(width: 12),
           const LanguageSwitcherButton(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           const ThemeSwitcherButton(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           _buildNotificationBellIcon(),
           const SizedBox(width: 8),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              shape: BoxShape.circle,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.network(
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCp9kis6KS2n2Ed5PQAiFLuUf0ZIvpxyE5S_J2al4SG_7bMGeCKmEJW3zAA41W7mwaSbiND8odmjtfqdez2y09UuqA8wQRNUq1LMcXjKiewS8AgQMaenW7pFat3wkGNfzT1mGo9F6vWtS23iuAlSi3d6pLI8-9_ieLDY3ZS3sKidSquQl0sUnnB31cWJWLGyaZ7lAtYT77U4VgDWNpGC66gVPUeeaGZoQF7MPGaYzQ1GOGz9Ivi5v-v',
-              fit: BoxFit.cover,
+          InkWell(
+            onTap: () => _selectTab(4),
+            borderRadius: BorderRadius.circular(18),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primary.withValues(alpha: 0.14),
+              child: Text(
+                initial,
+                style: TextStyle(
+                  color: colors.primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
             ),
           ),
         ],
@@ -163,15 +243,12 @@ class _MainNavigationState extends State<MainNavigation> {
 
   Widget _buildSidebar() {
     final colors = AppTheme.of(context);
-    final sidebarBg = colors.isDark ? const Color(0xFF1E293B) : const Color(0xFF041627);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
-      width: _sidebarExpanded ? 260 : 72,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      width: _sidebarExpanded ? 248 : 72,
       decoration: BoxDecoration(
-        color: sidebarBg,
-        border: colors.isDark ? Border(right: BorderSide(color: colors.border)) : null,
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+        color: colors.surface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,28 +256,33 @@ class _MainNavigationState extends State<MainNavigation> {
           // Logo area
           Container(
             height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                const SpendHikeIcon(
-                  size: 36,
-                  walletColor: Colors.white,
-                  arrowColor: Color(0xFF356EE7),
+                SpendHikeIcon(
+                  size: 32,
+                  walletColor: colors.textPrimary,
+                  arrowColor: colors.primary,
                 ),
                 if (_sidebarExpanded) ...[
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  const SizedBox(width: 10),
+                  Expanded(
                     child: Text(
                       'SpendHike',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   icon: Icon(
                     _sidebarExpanded ? Icons.chevron_left : Icons.chevron_right,
-                    color: Colors.white70,
+                    color: colors.textSecondary,
                     size: 20,
                   ),
                   onPressed: () => setState(() => _sidebarExpanded = !_sidebarExpanded),
@@ -208,36 +290,12 @@ class _MainNavigationState extends State<MainNavigation> {
               ],
             ),
           ),
-          const Divider(color: Colors.white12, height: 1),
-
-          // Group Search (only when expanded)
-          if (_sidebarExpanded) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-              child: TextField(
-                controller: _searchController,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: InputDecoration(
-                  hintText: AppSettings.instance.tr('Search groups...'),
-                  hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
-                  prefixIcon: const Icon(Icons.search, color: Colors.white38, size: 18),
-                  filled: true,
-                  fillColor: Colors.white10,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-          ],
+          Divider(color: colors.border, height: 1),
 
           // Nav Items
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               itemCount: _navItems.length,
               itemBuilder: (context, index) {
                 final item = _navItems[index];
@@ -245,39 +303,48 @@ class _MainNavigationState extends State<MainNavigation> {
                 final localizedLabel = AppSettings.instance.tr(item.label);
                 return Tooltip(
                   message: _sidebarExpanded ? '' : localizedLabel,
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedIndex = index),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      padding: EdgeInsets.symmetric(
-                          horizontal: _sidebarExpanded ? 16 : 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF356EE7) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: _sidebarExpanded ? MainAxisSize.max : MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? item.activeIcon : item.icon,
-                            color: isSelected ? Colors.white : Colors.white60,
-                            size: 22,
-                          ),
-                          if (_sidebarExpanded) ...[
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                localizedLabel,
-                                style: TextStyle(
-                                  color: isSelected ? Colors.white : Colors.white70,
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                                  fontSize: 14,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _selectTab(index),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: _sidebarExpanded ? 14 : 12,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colors.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: _sidebarExpanded
+                              ? MainAxisAlignment.start
+                              : MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              isSelected ? item.activeIcon : item.icon,
+                              color: isSelected ? Colors.white : colors.textSecondary,
+                              size: 21,
+                            ),
+                            if (_sidebarExpanded) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  localizedLabel,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : colors.textPrimary,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                    fontSize: 14,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -287,8 +354,8 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
 
           // Export Buttons
-          if (_sidebarExpanded) ...[
-            const Divider(color: Colors.white12, height: 1),
+          Divider(color: colors.border, height: 1),
+          if (_sidebarExpanded)
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -296,51 +363,48 @@ class _MainNavigationState extends State<MainNavigation> {
                 children: [
                   Text(
                     AppSettings.instance.tr('EXPORT REPORT'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white38,
-                      letterSpacing: 1.2,
+                      color: colors.textMuted,
+                      letterSpacing: 1.1,
                     ),
                   ),
                   const SizedBox(height: 8),
                   _buildSidebarExportButton(
-                    icon: Icons.picture_as_pdf,
+                    icon: Icons.picture_as_pdf_outlined,
                     label: AppSettings.instance.tr('Export as PDF'),
-                    color: const Color(0xFFef4444),
+                    color: const Color(0xFFEF4444),
                     onPressed: () => _showExportSnackBar('PDF'),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _buildSidebarExportButton(
-                    icon: Icons.table_view,
+                    icon: Icons.table_view_outlined,
                     label: AppSettings.instance.tr('Export as Excel'),
-                    color: const Color(0xFF10b981),
+                    color: const Color(0xFF10B981),
                     onPressed: () => _showExportSnackBar('Excel'),
                   ),
                 ],
               ),
-            ),
-          ] else ...[
-            const Divider(color: Colors.white12, height: 1),
+            )
+          else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.picture_as_pdf, color: Color(0xFFef4444), size: 22),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFEF4444), size: 20),
                     tooltip: AppSettings.instance.tr('Export as PDF'),
                     onPressed: () => _showExportSnackBar('PDF'),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.table_view, color: Color(0xFF10b981), size: 22),
+                    icon: const Icon(Icons.table_view_outlined, color: Color(0xFF10B981), size: 20),
                     tooltip: AppSettings.instance.tr('Export as Excel'),
                     onPressed: () => _showExportSnackBar('Excel'),
                   ),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -355,37 +419,44 @@ class _MainNavigationState extends State<MainNavigation> {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, color: color, size: 16),
-      label: Text(label, style: TextStyle(color: color, fontSize: 12)),
+      label: Text(
+        label,
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+        overflow: TextOverflow.ellipsis,
+      ),
       style: OutlinedButton.styleFrom(
-        side: BorderSide(color: color.withOpacity(0.4)),
+        side: BorderSide(color: color.withValues(alpha: 0.35)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         alignment: Alignment.centerLeft,
       ),
     );
   }
 
-  // ─── Mobile Layout ────────────────────────────────────────────────────────────
+  // ─── Mobile & Tablet AppBar ──────────────────────────────────────────────────
 
-  PreferredSizeWidget _buildAppBar() {
+  PreferredSizeWidget _buildAppBar(double screenWidth) {
     final colors = AppTheme.of(context);
+    final isCompact = screenWidth < 380;
+
     return AppBar(
-      backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+      backgroundColor: colors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
+      titleSpacing: isCompact ? 12 : 16,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(color: colors.border, height: 1.0),
       ),
-      title: const SpendHikeLogo(
-        iconSize: 32,
-        fontSize: 20,
+      title: SpendHikeLogo(
+        iconSize: isCompact ? 26 : 30,
+        fontSize: isCompact ? 17 : 19,
       ),
       actions: [
-        const LanguageSwitcherButton(),
+        LanguageSwitcherButton(isCompact: isCompact),
         const ThemeSwitcherButton(),
         _buildNotificationBellIcon(),
-        const SizedBox(width: 4),
+        SizedBox(width: isCompact ? 2 : 6),
       ],
     );
   }
@@ -393,14 +464,15 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget _buildNotificationBellIcon() {
     final colors = AppTheme.of(context);
     return FutureBuilder<int>(
-      future: ApiService.getPendingInvitationCount(),
+      future: _safePendingCountFuture,
       builder: (context, snapshot) {
         final count = snapshot.data ?? 0;
         return Stack(
           alignment: Alignment.center,
           children: [
             IconButton(
-              icon: Icon(Icons.notifications_outlined, color: colors.textPrimary),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.notifications_outlined, color: colors.textPrimary, size: 22),
               onPressed: _openNotificationsSheet,
             ),
             if (count > 0)
@@ -409,20 +481,20 @@ class _MainNavigationState extends State<MainNavigation> {
                 top: 6,
                 child: IgnorePointer(
                   child: Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(3.5),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFBA1A1A),
+                      color: Color(0xFFEF4444),
                       shape: BoxShape.circle,
                     ),
                     constraints: const BoxConstraints(
-                      minWidth: 16,
-                      minHeight: 16,
+                      minWidth: 15,
+                      minHeight: 15,
                     ),
                     child: Text(
                       '$count',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 9,
                         fontWeight: FontWeight.bold,
                       ),
                       textAlign: TextAlign.center,
@@ -436,56 +508,41 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  Widget _buildMobileBody() {
-    return _buildBody();
-  }
-
   Widget _buildBody() {
-    switch (_selectedIndex) {
-      case 0: return const DashboardScreen();
-      case 1: return const LabourMainScreen();
-      case 2: return const GroupsScreen();
-      case 3: return const ReportsScreen();
-      case 4: return const ProfileScreen();
-      default: return const DashboardScreen();
-    }
+    final tabs = _safeVisitedTabs;
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        tabs[0] ? const DashboardScreen() : const SizedBox.shrink(),
+        tabs[1] ? const LabourMainScreen() : const SizedBox.shrink(),
+        tabs[2] ? const GroupsScreen() : const SizedBox.shrink(),
+        tabs[3] ? const ReportsScreen() : const SizedBox.shrink(),
+        tabs[4] ? const ProfileScreen() : const SizedBox.shrink(),
+      ],
+    );
   }
 
   Widget _buildBottomNavigationBar() {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
+
     return NavigationBar(
+      height: isCompact ? 62 : 68,
       selectedIndex: _selectedIndex,
-      onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+      onDestinationSelected: _selectTab,
       backgroundColor: colors.surface,
-      indicatorColor: colors.primary,
-      elevation: 8,
-      destinations: [
-        NavigationDestination(
-          icon: const Icon(Icons.dashboard_outlined),
-          selectedIcon: const Icon(Icons.dashboard, color: Colors.white),
-          label: AppSettings.instance.tr('Dashboard'),
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.engineering_outlined),
-          selectedIcon: const Icon(Icons.engineering, color: Colors.white),
-          label: AppSettings.instance.tr('Labour'),
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.grid_view_outlined),
-          selectedIcon: const Icon(Icons.grid_view, color: Colors.white),
-          label: AppSettings.instance.tr('Groups'),
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.analytics_outlined),
-          selectedIcon: const Icon(Icons.analytics, color: Colors.white),
-          label: AppSettings.instance.tr('Reports'),
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.person_outline),
-          selectedIcon: const Icon(Icons.person, color: Colors.white),
-          label: AppSettings.instance.tr('Profile'),
-        ),
-      ],
+      indicatorColor: colors.primary.withValues(alpha: 0.14),
+      elevation: 4,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      destinations: _navItems
+          .map(
+            (item) => NavigationDestination(
+              icon: Icon(item.icon, size: 22, color: colors.textSecondary),
+              selectedIcon: Icon(item.activeIcon, size: 22, color: colors.primary),
+              label: AppSettings.instance.tr(item.label),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -500,8 +557,10 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       builder: (ctx) => const NotificationsSheet(),
     );
-    if (result == true) {
-      setState(() {});
+    if (result == true && mounted) {
+      setState(() {
+        _pendingCountFuture = ApiService.getPendingInvitationCount();
+      });
     }
   }
 
@@ -510,8 +569,8 @@ class _MainNavigationState extends State<MainNavigation> {
       context,
       MaterialPageRoute(builder: (context) => const NewTransactionScreen()),
     );
-    if (result == true) {
-      setState(() {});
+    if (result == true && mounted) {
+      DataSyncNotifier.instance.notifyDataChanged();
     }
   }
 
@@ -526,10 +585,16 @@ class _MainNavigationState extends State<MainNavigation> {
               color: Colors.white,
             ),
             const SizedBox(width: 12),
-            Text(AppSettings.instance.isHindi ? '$format के रूप में रिपोर्ट निर्यात कर रहे हैं...' : 'Exporting report as $format...'),
+            Expanded(
+              child: Text(
+                AppSettings.instance.isHindi
+                    ? '$format के रूप में रिपोर्ट निर्यात कर रहे हैं...'
+                    : 'Exporting report as $format...',
+              ),
+            ),
           ],
         ),
-        backgroundColor: colors.isDark ? colors.surfaceSubtle : const Color(0xFF041627),
+        backgroundColor: colors.isDark ? colors.surfaceSubtle : const Color(0xFF0F172A),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 2),

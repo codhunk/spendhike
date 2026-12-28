@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
@@ -10,8 +11,6 @@ import 'screens/labour/labour_main_screen.dart';
 import 'screens/labour/labour_panel_screen.dart';
 import 'services/api_service.dart';
 import 'services/app_settings.dart';
-
-
 import 'config/app_theme.dart';
 import 'services/passcode_service.dart';
 import 'services/biometric_service.dart';
@@ -20,8 +19,10 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ApiService.initSession();
-  await AppSettings.instance.init();
+  await Future.wait([
+    ApiService.initSession(),
+    AppSettings.instance.init(),
+  ]);
   runApp(const MyApp());
 }
 
@@ -39,6 +40,12 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             title: 'SpendHike',
             locale: Locale(AppSettings.instance.isHindi ? 'hi' : 'en'),
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en'), Locale('hi')],
             themeMode: AppSettings.instance.themeMode,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
@@ -103,5 +110,3 @@ class _AppLifecycleLockObserverState extends State<AppLifecycleLockObserver>
     return widget.child;
   }
 }
-
-

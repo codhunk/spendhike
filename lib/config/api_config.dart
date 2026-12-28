@@ -6,7 +6,7 @@
 class ApiConfig {
   /// Primary backend server base URL hosted on Render.
   static const String serverUrl = 'https://spendhike-server.onrender.com';
-
+    
   /// Full base API endpoint URL (v1)
   static String get baseUrl => '$serverUrl/api/v1';
 
@@ -24,23 +24,26 @@ class ApiConfig {
 
   /// Transactions endpoints
   static String get transactionsUrl => '$serverUrl/api/v1/transactions';
-  static String transactionUrl(String id) => '$serverUrl/api/v1/transactions/$id';
+  static String transactionUrl(String id) =>
+      '$serverUrl/api/v1/transactions/$id';
 
   /// Project Group endpoints
   static String get groupsUrl => '$serverUrl/api/v1/groups';
   static String groupUrl(String id) => '$serverUrl/api/v1/groups/$id';
-  static String get groupTransactionsUrl => '$serverUrl/api/v1/groups/transactions';
+  static String get groupTransactionsUrl =>
+      '$serverUrl/api/v1/groups/transactions';
 
   /// Reports endpoints
   static String get profitAndLossUrl => '$serverUrl/api/v1/reports/profit-loss';
-  static String get categoryBreakdownUrl => '$serverUrl/api/v1/reports/categories';
-  static String get dashboardSummaryUrl => '$serverUrl/api/v1/reports/dashboard';
+  static String get categoryBreakdownUrl =>
+      '$serverUrl/api/v1/reports/categories';
+  static String get dashboardSummaryUrl =>
+      '$serverUrl/api/v1/reports/dashboard';
 
   /// Candidate URLs used for server availability resolution (Local & Render production)
   static List<String> get candidateUrls => [
-        'http://10.0.2.2:5000/api/v1',
-        'http://localhost:5000/api/v1',
-        '$serverUrl/api/v1',
-      ];
+    'http://10.0.2.2:5000/api/v1',
+    'http://localhost:5000/api/v1',
+    '$serverUrl/api/v1',
+  ];
 }
-

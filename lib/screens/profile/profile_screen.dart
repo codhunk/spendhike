@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../config/responsive_utils.dart';
 import '../../models/app_models.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
@@ -196,9 +197,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildProfileHeader(BuildContext context) {
     final colors = AppTheme.of(context);
+    final isCompact = ResponsiveUtils.isCompact(context);
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isCompact ? 16 : 24),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -207,122 +209,140 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth > 600;
-          return Flex(
-            direction: isDesktop ? Axis.horizontal : Axis.vertical,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          final avatarWidget = Stack(
             children: [
-              Stack(
-                children: [
-                  Container(
-                    width: isDesktop ? 128 : 96,
-                    height: isDesktop ? 128 : 96,
+              Container(
+                width: isDesktop ? 112 : 88,
+                height: isDesktop ? 112 : 88,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.primary, width: 3),
+                ),
+                child: CircleAvatar(
+                  radius: isDesktop ? 52 : 41,
+                  backgroundColor: colors.surfaceSubtle,
+                  backgroundImage: _user.avatarUrl.isNotEmpty
+                      ? NetworkImage(_user.avatarUrl)
+                      : null,
+                  child: _user.avatarUrl.isEmpty
+                      ? Text(
+                          _user.name.isNotEmpty
+                              ? _user.name.substring(0, 1).toUpperCase()
+                              : 'J',
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: GestureDetector(
+                  onTap: () => _showEditProfilePictureDialog(context),
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
+                      color: colors.primary,
                       shape: BoxShape.circle,
-                      border: Border.all(color: colors.primary, width: 3),
+                      border: Border.all(color: colors.surface, width: 2),
                     ),
-                    child: CircleAvatar(
-                      radius: isDesktop ? 60 : 45,
-                      backgroundColor: colors.surfaceSubtle,
-                      backgroundImage: _user.avatarUrl.isNotEmpty
-                          ? NetworkImage(_user.avatarUrl)
-                          : null,
-                      child: _user.avatarUrl.isEmpty
-                          ? Text(
-                              _user.name.isNotEmpty
-                                  ? _user.name.substring(0, 1).toUpperCase()
-                                  : 'J',
-                              style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.bold,
-                                color: colors.primary,
-                              ),
-                            )
-                          : null,
-                    ),
+                    child: const Icon(Icons.edit, size: 15, color: Colors.white),
                   ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: GestureDetector(
-                      onTap: () => _showEditProfilePictureDialog(context),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.surface, width: 2),
-                        ),
-                        child: const Icon(Icons.edit, size: 16, color: Colors.white),
+                ),
+              ),
+            ],
+          );
+
+          final infoWidget = Column(
+            crossAxisAlignment:
+                isDesktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              Text(
+                _user.name.isNotEmpty ? _user.name : 'Jalandhar Raur',
+                textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+                style: TextStyle(
+                  fontSize: isCompact ? 20 : 24,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment:
+                    isDesktop ? MainAxisAlignment.start : MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.corporate_fare, size: 16, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      _user.company.isNotEmpty ? _user.company : _tr('Personal Account'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ),
                 ],
               ),
-              SizedBox(width: isDesktop ? 24 : 0, height: isDesktop ? 0 : 16),
-              Expanded(
-                flex: isDesktop ? 1 : 0,
-                child: Column(
-                  crossAxisAlignment:
-                      isDesktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      _user.name.isNotEmpty ? _user.name : 'Jalandhar Raur',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment:
-                          isDesktop ? MainAxisAlignment.start : MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.corporate_fare, size: 16, color: colors.primary),
-                        const SizedBox(width: 8),
-                        Text(
-                          _user.company.isNotEmpty ? _user.company : _tr('Personal Account'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: isDesktop ? WrapAlignment.start : WrapAlignment.center,
-                      children: [
-                        _buildChip(
-                          _user.email.isNotEmpty ? _user.email : _tr('Verified Account'),
-                          colors.primary.withValues(alpha: 0.15),
-                          colors.primary,
-                        ),
-                        _buildChip(
-                          _user.plan,
-                          colors.primary,
-                          Colors.white,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: isDesktop ? WrapAlignment.start : WrapAlignment.center,
+                children: [
+                  _buildChip(
+                    _user.email.isNotEmpty ? _user.email : _tr('Verified Account'),
+                    colors.primary.withValues(alpha: 0.12),
+                    colors.primary,
+                  ),
+                  _buildChip(
+                    _user.plan,
+                    colors.primary,
+                    Colors.white,
+                  ),
+                ],
               ),
-              SizedBox(width: isDesktop ? 16 : 0, height: isDesktop ? 0 : 16),
-              OutlinedButton.icon(
-                onPressed: () => _showEditProfileDialog(context),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(_tr('Edit Profile')),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.primary,
-                  side: BorderSide(color: colors.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-              ),
+            ],
+          );
+
+          final editBtn = OutlinedButton.icon(
+            onPressed: () => _showEditProfileDialog(context),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(_tr('Edit Profile')),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.primary,
+              side: BorderSide(color: colors.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          );
+
+          if (isDesktop) {
+            return Row(
+              children: [
+                avatarWidget,
+                const SizedBox(width: 24),
+                Expanded(child: infoWidget),
+                const SizedBox(width: 16),
+                editBtn,
+              ],
+            );
+          }
+
+          return Column(
+            children: [
+              avatarWidget,
+              const SizedBox(height: 16),
+              infoWidget,
+              const SizedBox(height: 16),
+              editBtn,
             ],
           );
         },
@@ -621,40 +641,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 
   Widget _buildDataBackup() {
+    final colors = AppTheme.of(context);
     return _buildSettingsGroup(
       'Data & Backup',
       Icons.cloud_sync,
       [
         Padding(
           padding: const EdgeInsets.all(16.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD3E4FE),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.cloud_done, color: Color(0xFF0453CD), size: 28),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _tr('Automatic Cloud Sync'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_tr('Sync Status')}: MongoDB Atlas',
-                      style: const TextStyle(fontSize: 14, color: Color(0xFF0453CD), fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+                    child: Icon(Icons.cloud_done, color: colors.primary, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _tr('Automatic Cloud Sync'),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_tr('Sync Status')}: MongoDB Atlas',
+                        style: TextStyle(fontSize: 13, color: colors.primary, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               OutlinedButton(
                 onPressed: () {
@@ -662,8 +689,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _showSnackBar('Cloud database synced!');
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0453CD),
-                  side: const BorderSide(color: Color(0xFF0453CD)),
+                  foregroundColor: colors.primary,
+                  side: BorderSide(color: colors.primary),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 child: Text(_tr('Sync Status')),

@@ -11,8 +11,6 @@ import '../main.dart';
 
 /// Central Live API Service handling HTTP REST communication with SpendHike Node.js/MongoDB Backend.
 class ApiService {
-
-
   // ─── BASE URL RESOLUTION ───────────────────────────────────────────────────
   static String _customBaseUrl = '';
 
@@ -42,9 +40,13 @@ class ApiService {
     final server = ApiConfig.serverUrl.endsWith('/')
         ? ApiConfig.serverUrl.substring(0, ApiConfig.serverUrl.length - 1)
         : ApiConfig.serverUrl;
-    
-    final active = _customBaseUrl.isNotEmpty ? _customBaseUrl : ApiConfig.baseUrl;
-    final cleanActive = active.endsWith('/') ? active.substring(0, active.length - 1) : active;
+
+    final active = _customBaseUrl.isNotEmpty
+        ? _customBaseUrl
+        : ApiConfig.baseUrl;
+    final cleanActive = active.endsWith('/')
+        ? active.substring(0, active.length - 1)
+        : active;
 
     final candidates = <String>[
       '$cleanActive$cleanPath',
@@ -64,7 +66,8 @@ class ApiService {
 
   static String? get authToken => _authToken;
   static UserModel? get currentUser => _currentUser;
-  static bool get isLoggedIn => _currentUser != null || (_authToken != null && _authToken!.isNotEmpty);
+  static bool get isLoggedIn =>
+      _currentUser != null || (_authToken != null && _authToken!.isNotEmpty);
 
   static void setAuthToken(String? token) {
     _authToken = token;
@@ -90,7 +93,6 @@ class ApiService {
     await BiometricService.clearBiometricPreference();
   }
 
-
   static Map<String, String> get _headers {
     final token = _authToken ?? SessionManager.token;
     return {
@@ -107,7 +109,9 @@ class ApiService {
     try {
       final response = await http
           .get(
-            Uri.parse('$activeUrl/auth/users/search?query=${Uri.encodeComponent(query.trim())}'),
+            Uri.parse(
+              '$activeUrl/auth/users/search?query=${Uri.encodeComponent(query.trim())}',
+            ),
             headers: _headers,
           )
           .timeout(_timeoutDuration);
@@ -154,12 +158,17 @@ class ApiService {
       debugPrint('API Error in sendOtp: $e');
       return {
         'success': false,
-        'message': 'Cannot connect to server. Please check your network connection.',
+        'message':
+            'Cannot connect to server. Please check your network connection.',
       };
     }
   }
 
-  static Future<Map<String, dynamic>> verifyOtp(String mobile, String otp, [String name = '']) async {
+  static Future<Map<String, dynamic>> verifyOtp(
+    String mobile,
+    String otp, [
+    String name = '',
+  ]) async {
     final cleanMobile = mobile.trim();
     final cleanOtp = otp.trim();
     final activeUrl = await getActiveBaseUrl();
@@ -169,7 +178,11 @@ class ApiService {
           .post(
             Uri.parse('$activeUrl/auth/verify-otp'),
             headers: _headers,
-            body: jsonEncode({'mobile': cleanMobile, 'otp': cleanOtp, 'name': name.trim()}),
+            body: jsonEncode({
+              'mobile': cleanMobile,
+              'otp': cleanOtp,
+              'name': name.trim(),
+            }),
           )
           .timeout(_timeoutDuration);
 
@@ -195,12 +208,16 @@ class ApiService {
       debugPrint('API Error in verifyOtp: $e');
       return {
         'success': false,
-        'message': 'Cannot connect to server. Please check your network connection.',
+        'message':
+            'Cannot connect to server. Please check your network connection.',
       };
     }
   }
 
-  static Future<Map<String, dynamic>> login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(
+    String email,
+    String password,
+  ) async {
     final cleanEmail = email.trim();
     final cleanPassword = password.trim();
     final activeUrl = await getActiveBaseUrl();
@@ -237,13 +254,18 @@ class ApiService {
       debugPrint('API Error in login: $e');
       return {
         'success': false,
-        'message': 'Cannot connect to server. Please check your network connection.',
+        'message':
+            'Cannot connect to server. Please check your network connection.',
       };
     }
   }
 
   static Future<Map<String, dynamic>> signup(
-      String name, String email, String password, [String mobile = '']) async {
+    String name,
+    String email,
+    String password, [
+    String mobile = '',
+  ]) async {
     final cleanName = name.trim();
     final cleanEmail = email.trim();
     final cleanPassword = password.trim();
@@ -265,7 +287,8 @@ class ApiService {
           .timeout(_timeoutDuration);
 
       final data = jsonDecode(response.body);
-      if ((response.statusCode == 201 || response.statusCode == 200) && data['success'] == true) {
+      if ((response.statusCode == 201 || response.statusCode == 200) &&
+          data['success'] == true) {
         _authToken = data['token'];
         if (data['user'] != null) {
           _currentUser = UserModel.fromJson(data['user']);
@@ -289,12 +312,16 @@ class ApiService {
       debugPrint('API Error in signup: $e');
       return {
         'success': false,
-        'message': 'Cannot connect to server. Please check your network connection.',
+        'message':
+            'Cannot connect to server. Please check your network connection.',
       };
     }
   }
 
-  static Future<Map<String, dynamic>> forgotPassword(String email, [String? newPassword]) async {
+  static Future<Map<String, dynamic>> forgotPassword(
+    String email, [
+    String? newPassword,
+  ]) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
@@ -303,7 +330,8 @@ class ApiService {
             headers: _headers,
             body: jsonEncode({
               'email': email.trim(),
-              if (newPassword != null && newPassword.isNotEmpty) 'newPassword': newPassword.trim(),
+              if (newPassword != null && newPassword.isNotEmpty)
+                'newPassword': newPassword.trim(),
             }),
           )
           .timeout(_timeoutDuration);
@@ -337,37 +365,52 @@ class ApiService {
 
     String? extractedHtmlMsg;
     if (response.body.contains('<pre>') && response.body.contains('</pre>')) {
-      final match = RegExp(r'<pre>(.*?)</pre>', dotAll: true).firstMatch(response.body);
+      final match = RegExp(
+        r'<pre>(.*?)</pre>',
+        dotAll: true,
+      ).firstMatch(response.body);
       if (match != null && match.group(1) != null) {
         extractedHtmlMsg = match.group(1)!.trim();
       }
     }
 
-    String fallbackMsg = extractedHtmlMsg ?? 'Server returned unexpected response (${response.statusCode})';
-    if (response.statusCode == 502 || response.statusCode == 503 || response.statusCode == 504) {
-      fallbackMsg = 'Server is starting up or temporarily busy (${response.statusCode}). Please wait a moment and try again.';
+    String fallbackMsg =
+        extractedHtmlMsg ??
+        'Server returned unexpected response (${response.statusCode})';
+    if (response.statusCode == 502 ||
+        response.statusCode == 503 ||
+        response.statusCode == 504) {
+      fallbackMsg =
+          'Server is starting up or temporarily busy (${response.statusCode}). Please wait a moment and try again.';
     } else if (response.statusCode == 404) {
-      fallbackMsg = extractedHtmlMsg != null ? 'API Endpoint error: $extractedHtmlMsg' : 'API Endpoint not found (${response.statusCode}).';
+      fallbackMsg = extractedHtmlMsg != null
+          ? 'API Endpoint error: $extractedHtmlMsg'
+          : 'API Endpoint not found (${response.statusCode}).';
     } else if (response.statusCode == 400) {
-      fallbackMsg = extractedHtmlMsg ?? 'Bad Request (${response.statusCode}). Please check your input parameters.';
+      fallbackMsg =
+          extractedHtmlMsg ??
+          'Bad Request (${response.statusCode}). Please check your input parameters.';
     } else if (response.statusCode == 500) {
-      fallbackMsg = extractedHtmlMsg ?? 'Internal Server Error (${response.statusCode}). Please try again later.';
+      fallbackMsg =
+          extractedHtmlMsg ??
+          'Internal Server Error (${response.statusCode}). Please try again later.';
     }
 
-    return {
-      'success': false,
-      'message': fallbackMsg,
-    };
+    return {'success': false, 'message': fallbackMsg};
   }
 
   static void _handleTokenExpired() async {
     if (_authToken != null) {
-      debugPrint('[ApiService] 401 Unauthorized / Token Expired detected. Redirecting to login.');
+      debugPrint(
+        '[ApiService] 401 Unauthorized / Token Expired detected. Redirecting to login.',
+      );
       await logout();
-      navigatorKey.currentState?.pushNamedAndRemoveUntil('/login', (route) => false);
+      navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        '/login',
+        (route) => false,
+      );
     }
   }
-
 
   static Future<Map<String, dynamic>> setPasscode(String passcode) async {
     final activeUrl = await getActiveBaseUrl();
@@ -413,7 +456,10 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> changePasscode(String oldPasscode, String newPasscode) async {
+  static Future<Map<String, dynamic>> changePasscode(
+    String oldPasscode,
+    String newPasscode,
+  ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
@@ -438,7 +484,9 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> verifyPasswordForReset(String password) async {
+  static Future<Map<String, dynamic>> verifyPasswordForReset(
+    String password,
+  ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
@@ -460,18 +508,13 @@ class ApiService {
     }
   }
 
-
-
   // ─── DASHBOARD API ─────────────────────────────────────────────────────────
 
   static Future<DashboardModel> getDashboard() async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
-          .get(
-            Uri.parse('$activeUrl/reports/dashboard'),
-            headers: _headers,
-          )
+          .get(Uri.parse('$activeUrl/reports/dashboard'), headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -501,11 +544,13 @@ class ApiService {
   static Future<List<GroupModel>> getGroups({String searchQuery = ''}) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final uri = Uri.parse('$activeUrl/groups')
-          .replace(queryParameters: {'searchQuery': searchQuery});
+      final uri = Uri.parse(
+        '$activeUrl/groups',
+      ).replace(queryParameters: {'searchQuery': searchQuery});
 
-      final response =
-          await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -548,16 +593,16 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> addMemberToGroup(
-      String groupId, String emailOrName, String role) async {
+    String groupId,
+    String emailOrName,
+    String role,
+  ) async {
     try {
       final response = await http
           .post(
             Uri.parse('$baseUrl/groups/$groupId/members'),
             headers: _headers,
-            body: jsonEncode({
-              'email': emailOrName.trim(),
-              'role': role,
-            }),
+            body: jsonEncode({'email': emailOrName.trim(), 'role': role}),
           )
           .timeout(_timeoutDuration);
 
@@ -576,12 +621,17 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> removeGroupMember(String groupId, String memberIdOrEmail) async {
+  static Future<Map<String, dynamic>> removeGroupMember(
+    String groupId,
+    String memberIdOrEmail,
+  ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
           .delete(
-            Uri.parse('$activeUrl/groups/$groupId/members/${Uri.encodeComponent(memberIdOrEmail)}'),
+            Uri.parse(
+              '$activeUrl/groups/$groupId/members/${Uri.encodeComponent(memberIdOrEmail)}',
+            ),
             headers: _headers,
           )
           .timeout(_timeoutDuration);
@@ -589,9 +639,15 @@ class ApiService {
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
         DataSyncNotifier.instance.notifyDataChanged();
-        return {'success': true, 'message': data['message'] ?? 'Member removed successfully'};
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Member removed successfully',
+        };
       }
-      return {'success': false, 'message': data['message'] ?? 'Failed to remove member'};
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Failed to remove member',
+      };
     } catch (e) {
       debugPrint('API Error in removeGroupMember: $e');
       return {'success': false, 'message': e.toString()};
@@ -599,7 +655,10 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> sendGroupInvitation(
-      String groupId, String emailOrPhone, String role) async {
+    String groupId,
+    String emailOrPhone,
+    String role,
+  ) async {
     try {
       final response = await http
           .post(
@@ -621,10 +680,7 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('API Error in sendGroupInvitation: $e');
-      return {
-        'success': false,
-        'message': 'Failed to send invitation',
-      };
+      return {'success': false, 'message': 'Failed to send invitation'};
     }
   }
 
@@ -653,7 +709,9 @@ class ApiService {
     return invitations.length;
   }
 
-  static Future<Map<String, dynamic>> acceptInvitation(String invitationIdOrCode) async {
+  static Future<Map<String, dynamic>> acceptInvitation(
+    String invitationIdOrCode,
+  ) async {
     final cleanCode = invitationIdOrCode.trim();
     if (cleanCode.isEmpty) {
       return {'success': false, 'message': 'Invitation ID or Code is required'};
@@ -665,16 +723,26 @@ class ApiService {
           .post(
             Uri.parse('$activeUrl/invitations/accept'),
             headers: _headers,
-            body: jsonEncode({'code': cleanCode, 'invitationId': cleanCode, 'invitationCode': cleanCode}),
+            body: jsonEncode({
+              'code': cleanCode,
+              'invitationId': cleanCode,
+              'invitationCode': cleanCode,
+            }),
           )
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 404) {
         response = await http
             .post(
-              Uri.parse('$activeUrl/invitations/${Uri.encodeComponent(cleanCode)}/accept'),
+              Uri.parse(
+                '$activeUrl/invitations/${Uri.encodeComponent(cleanCode)}/accept',
+              ),
               headers: _headers,
-              body: jsonEncode({'code': cleanCode, 'invitationId': cleanCode, 'invitationCode': cleanCode}),
+              body: jsonEncode({
+                'code': cleanCode,
+                'invitationId': cleanCode,
+                'invitationCode': cleanCode,
+              }),
             )
             .timeout(_timeoutDuration);
       }
@@ -685,7 +753,8 @@ class ApiService {
       } catch (_) {
         return {
           'success': false,
-          'message': 'Server returned unexpected response (${response.statusCode}).',
+          'message':
+              'Server returned unexpected response (${response.statusCode}).',
         };
       }
 
@@ -701,12 +770,15 @@ class ApiService {
       debugPrint('API Error in acceptInvitation: $e');
       return {
         'success': false,
-        'message': 'Failed to accept invitation. Please check your network connection.',
+        'message':
+            'Failed to accept invitation. Please check your network connection.',
       };
     }
   }
 
-  static Future<Map<String, dynamic>> rejectInvitation(String invitationId) async {
+  static Future<Map<String, dynamic>> rejectInvitation(
+    String invitationId,
+  ) async {
     try {
       final response = await http
           .post(
@@ -722,15 +794,14 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('API Error in rejectInvitation: $e');
-      return {
-        'success': false,
-        'message': 'Failed to decline invitation',
-      };
+      return {'success': false, 'message': 'Failed to decline invitation'};
     }
   }
 
   static Future<bool> updateGroupMembers(
-      String groupId, List<MemberModel> members) async {
+    String groupId,
+    List<MemberModel> members,
+  ) async {
     return true;
   }
 
@@ -738,10 +809,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
-          .get(
-            Uri.parse('$activeUrl/reports'),
-            headers: _headers,
-          )
+          .get(Uri.parse('$activeUrl/reports'), headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -787,14 +855,18 @@ class ApiService {
 
   // ─── TRANSACTIONS API ──────────────────────────────────────────────────────
 
-  static Future<List<Map<String, dynamic>>> getTransactionsList({String? projectId}) async {
+  static Future<List<Map<String, dynamic>>> getTransactionsList({
+    String? projectId,
+  }) async {
     try {
       final uri = Uri.parse('$baseUrl/transactions').replace(
         queryParameters: {
           if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
         },
       );
-      final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(_timeoutDuration);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final list = data['transactions'] as List? ?? [];
@@ -824,15 +896,17 @@ class ApiService {
         }
       }
 
-      final mappedType = type.toUpperCase().contains('RECEIVE') || type.toUpperCase().contains('INCOME')
+      final mappedType =
+          type.toUpperCase().contains('RECEIVE') ||
+              type.toUpperCase().contains('INCOME')
           ? 'RECEIVED'
           : (type.toUpperCase().contains('CREDIT') ? 'CREDIT' : 'DEBIT');
 
       final mappedCategory = category.toUpperCase().contains('LABOUR')
           ? 'LABOUR'
           : (category.toUpperCase().contains('MATERIAL')
-              ? 'MATERIAL'
-              : (category.toUpperCase().contains('FUEL') ? 'FUEL' : 'OTHER'));
+                ? 'MATERIAL'
+                : (category.toUpperCase().contains('FUEL') ? 'FUEL' : 'OTHER'));
 
       final response = await http
           .post(
@@ -904,10 +978,7 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('API Error in updateTransaction: $e');
-      return {
-        'success': false,
-        'message': 'Failed to update transaction',
-      };
+      return {'success': false, 'message': 'Failed to update transaction'};
     }
   }
 
@@ -917,10 +988,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
-          .get(
-            Uri.parse('$activeUrl/auth/me'),
-            headers: _headers,
-          )
+          .get(Uri.parse('$activeUrl/auth/me'), headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -980,7 +1048,10 @@ class ApiService {
     return false;
   }
 
-  static Future<Map<String, dynamic>> changePassword(String oldPassword, String newPassword) async {
+  static Future<Map<String, dynamic>> changePassword(
+    String oldPassword,
+    String newPassword,
+  ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
@@ -1001,10 +1072,7 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('API Error in changePassword: $e');
-      return {
-        'success': false,
-        'message': 'Failed to change password',
-      };
+      return {'success': false, 'message': 'Failed to change password'};
     }
   }
 
@@ -1025,12 +1093,15 @@ class ApiService {
       try {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
-        if (labourType != null && labourType.isNotEmpty) queryParams['labourType'] = labourType;
+        if (labourType != null && labourType.isNotEmpty)
+          queryParams['labourType'] = labourType;
         if (status != null && status.isNotEmpty) queryParams['status'] = status;
         if (search != null && search.isNotEmpty) queryParams['search'] = search;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['labours'] is List) {
@@ -1046,7 +1117,9 @@ class ApiService {
   static Future<Map<String, dynamic>?> getLabourById(String id) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http.get(Uri.parse('$activeUrl/labours/$id'), headers: _headers).timeout(_timeoutDuration);
+      final response = await http
+          .get(Uri.parse('$activeUrl/labours/$id'), headers: _headers)
+          .timeout(_timeoutDuration);
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['labour'] != null) {
         return Map<String, dynamic>.from(data['labour']);
@@ -1057,7 +1130,9 @@ class ApiService {
     return null;
   }
 
-  static Future<Map<String, dynamic>> createLabour(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> createLabour(
+    Map<String, dynamic> payload,
+  ) async {
     final candidateEndpoints = {
       ..._buildCandidateEndpoints('/labours'),
       ..._buildCandidateEndpoints('/labour'),
@@ -1069,14 +1144,19 @@ class ApiService {
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         lastStatusCode = response.statusCode;
         lastData = data;
 
-        if ((response.statusCode == 201 || response.statusCode == 200) && (data['success'] != false)) {
+        if ((response.statusCode == 201 || response.statusCode == 200) &&
+            (data['success'] != false)) {
           DataSyncNotifier.instance.notifyDataChanged();
           return {
             'success': true,
@@ -1088,7 +1168,9 @@ class ApiService {
         if (response.statusCode != 404) {
           return {
             'success': false,
-            'message': data['message'] ?? 'Failed to create labour (${response.statusCode})',
+            'message':
+                data['message'] ??
+                'Failed to create labour (${response.statusCode})',
           };
         }
       } catch (e) {
@@ -1098,23 +1180,38 @@ class ApiService {
 
     return {
       'success': false,
-      'message': lastData['message'] ?? 'API Endpoint not found ($lastStatusCode).',
+      'message':
+          lastData['message'] ?? 'API Endpoint not found ($lastStatusCode).',
     };
   }
 
-  static Future<Map<String, dynamic>> updateLabour(String id, Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> updateLabour(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
       final response = await http
-          .put(Uri.parse('$activeUrl/labours/$id'), headers: _headers, body: jsonEncode(payload))
+          .put(
+            Uri.parse('$activeUrl/labours/$id'),
+            headers: _headers,
+            body: jsonEncode(payload),
+          )
           .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['success'] == true) {
         DataSyncNotifier.instance.notifyDataChanged();
-        return {'success': true, 'message': data['message'] ?? 'Labour updated', 'labour': data['labour']};
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Labour updated',
+          'labour': data['labour'],
+        };
       }
-      return {'success': false, 'message': data['message'] ?? 'Failed to update labour'};
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Failed to update labour',
+      };
     } catch (e) {
       debugPrint('API Error in updateLabour: $e');
       return {'success': false, 'message': 'Network error'};
@@ -1124,13 +1221,21 @@ class ApiService {
   static Future<Map<String, dynamic>> deleteLabour(String id) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http.delete(Uri.parse('$activeUrl/labours/$id'), headers: _headers).timeout(_timeoutDuration);
+      final response = await http
+          .delete(Uri.parse('$activeUrl/labours/$id'), headers: _headers)
+          .timeout(_timeoutDuration);
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['success'] == true) {
         DataSyncNotifier.instance.notifyDataChanged();
-        return {'success': true, 'message': data['message'] ?? 'Labour deleted'};
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Labour deleted',
+        };
       }
-      return {'success': false, 'message': data['message'] ?? 'Failed to delete labour'};
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Failed to delete labour',
+      };
     } catch (e) {
       debugPrint('API Error in deleteLabour: $e');
       return {'success': false, 'message': 'Network error'};
@@ -1148,16 +1253,27 @@ class ApiService {
           .post(
             Uri.parse('$activeUrl/labours/attendance'),
             headers: _headers,
-            body: jsonEncode({'siteId': siteId, 'date': date, 'records': records}),
+            body: jsonEncode({
+              'siteId': siteId,
+              'date': date,
+              'records': records,
+            }),
           )
           .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['success'] == true) {
         DataSyncNotifier.instance.notifyDataChanged();
-        return {'success': true, 'message': data['message'] ?? 'Attendance saved', 'count': data['count']};
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Attendance saved',
+          'count': data['count'],
+        };
       }
-      return {'success': false, 'message': data['message'] ?? 'Failed to save attendance'};
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Failed to save attendance',
+      };
     } catch (e) {
       debugPrint('API Error in saveAttendance: $e');
       return {'success': false, 'message': 'Network error'};
@@ -1175,10 +1291,13 @@ class ApiService {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         if (date != null && date.isNotEmpty) queryParams['date'] = date;
-        if (labourId != null && labourId.isNotEmpty) queryParams['labourId'] = labourId;
+        if (labourId != null && labourId.isNotEmpty)
+          queryParams['labourId'] = labourId;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['records'] is List) {
@@ -1191,18 +1310,29 @@ class ApiService {
     return [];
   }
 
-  static Future<Map<String, dynamic>> recordLabourPayment(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> recordLabourPayment(
+    Map<String, dynamic> payload,
+  ) async {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/payments');
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Payment recorded', 'payment': data['payment']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Payment recorded',
+            'payment': data['payment'],
+          };
         }
       } catch (e) {
         debugPrint('API Error in recordLabourPayment at $endpoint: $e');
@@ -1212,10 +1342,14 @@ class ApiService {
   }
 
   static Future<List<Map<String, dynamic>>> getLabourPayments(String id) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/$id/payments');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/$id/payments',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['payments'] is List) {
           return List<Map<String, dynamic>>.from(data['payments']);
@@ -1231,7 +1365,9 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/$id/ledger');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return Map<String, dynamic>.from(data);
@@ -1243,18 +1379,29 @@ class ApiService {
     return null;
   }
 
-  static Future<Map<String, dynamic>> recordLabourExpense(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> recordLabourExpense(
+    Map<String, dynamic> payload,
+  ) async {
     final candidateEndpoints = _buildCandidateEndpoints('/labour-expenses');
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Expense recorded', 'expense': data['expense']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Expense recorded',
+            'expense': data['expense'],
+          };
         }
       } catch (e) {
         debugPrint('API Error in recordLabourExpense at $endpoint: $e');
@@ -1274,12 +1421,17 @@ class ApiService {
       try {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
-        if (category != null && category.isNotEmpty) queryParams['category'] = category;
-        if (startDate != null && startDate.isNotEmpty) queryParams['startDate'] = startDate;
-        if (endDate != null && endDate.isNotEmpty) queryParams['endDate'] = endDate;
+        if (category != null && category.isNotEmpty)
+          queryParams['category'] = category;
+        if (startDate != null && startDate.isNotEmpty)
+          queryParams['startDate'] = startDate;
+        if (endDate != null && endDate.isNotEmpty)
+          queryParams['endDate'] = endDate;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['expenses'] is List) {
@@ -1296,7 +1448,9 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/dashboard');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['dashboard'] != null) {
           return Map<String, dynamic>.from(data['dashboard']);
@@ -1320,10 +1474,15 @@ class ApiService {
       if (month != null) queryParams['month'] = month.toString();
       if (year != null) queryParams['year'] = year.toString();
       if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
-      if (labourType != null && labourType.isNotEmpty) queryParams['labourType'] = labourType;
+      if (labourType != null && labourType.isNotEmpty)
+        queryParams['labourType'] = labourType;
 
-      final uri = Uri.parse('$activeUrl/labours/monthly-report').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+      final uri = Uri.parse(
+        '$activeUrl/labours/monthly-report',
+      ).replace(queryParameters: queryParams);
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['report'] is List) {
@@ -1344,11 +1503,17 @@ class ApiService {
     try {
       final queryParams = <String, String>{};
       if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
-      if (startDate != null && startDate.isNotEmpty) queryParams['startDate'] = startDate;
-      if (endDate != null && endDate.isNotEmpty) queryParams['endDate'] = endDate;
+      if (startDate != null && startDate.isNotEmpty)
+        queryParams['startDate'] = startDate;
+      if (endDate != null && endDate.isNotEmpty)
+        queryParams['endDate'] = endDate;
 
-      final uri = Uri.parse('$activeUrl/labours/site-report').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+      final uri = Uri.parse(
+        '$activeUrl/labours/site-report',
+      ).replace(queryParameters: queryParams);
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['reports'] is List) {
@@ -1364,14 +1529,18 @@ class ApiService {
   // LABOUR PANEL APIS (Group-wise)
   // ==========================================
 
-  static Future<Map<String, dynamic>?> getMyLabourProfile({String? siteId}) async {
+  static Future<Map<String, dynamic>?> getMyLabourProfile({
+    String? siteId,
+  }) async {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/me');
     for (final endpoint in candidateEndpoints) {
       try {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return Map<String, dynamic>.from(data);
@@ -1383,20 +1552,36 @@ class ApiService {
     return null;
   }
 
-  static Future<Map<String, dynamic>> registerSelfAsLabour(Map<String, dynamic> payload) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/register');
+  static Future<Map<String, dynamic>> registerSelfAsLabour(
+    Map<String, dynamic> payload,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/register',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Registered successfully', 'labour': data['labour']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Registered successfully',
+            'labour': data['labour'],
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Registration failed'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Registration failed',
+          };
         }
       } catch (e) {
         debugPrint('API Error in registerSelfAsLabour at $endpoint: $e');
@@ -1405,12 +1590,20 @@ class ApiService {
     return {'success': false, 'message': 'Failed to register labour'};
   }
 
-  static Future<Map<String, dynamic>> markMyAttendance(Map<String, dynamic> payload) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/attendance');
+  static Future<Map<String, dynamic>> markMyAttendance(
+    Map<String, dynamic> payload,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/attendance',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
@@ -1423,7 +1616,10 @@ class ApiService {
             'summary': data['summary'],
           };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to mark attendance'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to mark attendance',
+          };
         }
       } catch (e) {
         debugPrint('API Error in markMyAttendance at $endpoint: $e');
@@ -1432,8 +1628,14 @@ class ApiService {
     return {'success': false, 'message': 'Failed to mark attendance'};
   }
 
-  static Future<List<Map<String, dynamic>>> getMyAttendance({String? siteId, int? month, int? year}) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/attendance');
+  static Future<List<Map<String, dynamic>>> getMyAttendance({
+    String? siteId,
+    int? month,
+    int? year,
+  }) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/attendance',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final queryParams = <String, String>{};
@@ -1442,7 +1644,9 @@ class ApiService {
         if (year != null) queryParams['year'] = year.toString();
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['records'] is List) {
           return List<Map<String, dynamic>>.from(data['records']);
@@ -1454,20 +1658,36 @@ class ApiService {
     return [];
   }
 
-  static Future<Map<String, dynamic>> recordMyExpense(Map<String, dynamic> payload) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/expenses');
+  static Future<Map<String, dynamic>> recordMyExpense(
+    Map<String, dynamic> payload,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/expenses',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Expense recorded', 'expense': data['expense']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Expense recorded',
+            'expense': data['expense'],
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to record expense'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to record expense',
+          };
         }
       } catch (e) {
         debugPrint('API Error in recordMyExpense at $endpoint: $e');
@@ -1476,14 +1696,20 @@ class ApiService {
     return {'success': false, 'message': 'Failed to record expense'};
   }
 
-  static Future<List<Map<String, dynamic>>> getMyExpenses({String? siteId}) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/expenses');
+  static Future<List<Map<String, dynamic>>> getMyExpenses({
+    String? siteId,
+  }) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/expenses',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['expenses'] is List) {
           return List<Map<String, dynamic>>.from(data['expenses']);
@@ -1496,10 +1722,14 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>?> getMyLabourDashboard() async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/dashboard');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/dashboard',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return Map<String, dynamic>.from(data);
@@ -1515,16 +1745,25 @@ class ApiService {
   // GROUP ADMIN: LABOUR REGISTRATION & MANAGEMENT
   // ==========================================
 
-  static Future<Map<String, dynamic>> adminRegisterLabour(Map<String, dynamic> payload) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/admin/register');
+  static Future<Map<String, dynamic>> adminRegisterLabour(
+    Map<String, dynamic> payload,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/admin/register',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .post(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
           return {
             'success': true,
@@ -1533,29 +1772,51 @@ class ApiService {
             'user': data['user'],
           };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to register labour member'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to register labour member',
+          };
         }
       } catch (e) {
         debugPrint('API Error in adminRegisterLabour at $endpoint: $e');
       }
     }
-    return {'success': false, 'message': 'Network error while registering labour member'};
+    return {
+      'success': false,
+      'message': 'Network error while registering labour member',
+    };
   }
 
-  static Future<Map<String, dynamic>> adminUpdateLabour(String labourId, Map<String, dynamic> payload) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/admin/$labourId');
+  static Future<Map<String, dynamic>> adminUpdateLabour(
+    String labourId,
+    Map<String, dynamic> payload,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/admin/$labourId',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
-            .put(Uri.parse(endpoint), headers: _headers, body: jsonEncode(payload))
+            .put(
+              Uri.parse(endpoint),
+              headers: _headers,
+              body: jsonEncode(payload),
+            )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Labour updated', 'labour': data['labour']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Labour updated',
+            'labour': data['labour'],
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to update labour'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to update labour',
+          };
         }
       } catch (e) {
         debugPrint('API Error in adminUpdateLabour at $endpoint: $e');
@@ -1565,23 +1826,37 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> adminResetLabourPassword(
-      String labourId, String newPassword, String confirmPassword) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/admin/$labourId/reset-password');
+    String labourId,
+    String newPassword,
+    String confirmPassword,
+  ) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/admin/$labourId/reset-password',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
             .post(
               Uri.parse(endpoint),
               headers: _headers,
-              body: jsonEncode({'newPassword': newPassword, 'confirmPassword': confirmPassword}),
+              body: jsonEncode({
+                'newPassword': newPassword,
+                'confirmPassword': confirmPassword,
+              }),
             )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
-          return {'success': true, 'message': data['message'] ?? 'Password reset successfully'};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Password reset successfully',
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to reset password'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to reset password',
+          };
         }
       } catch (e) {
         debugPrint('API Error in adminResetLabourPassword at $endpoint: $e');
@@ -1590,20 +1865,28 @@ class ApiService {
     return {'success': false, 'message': 'Failed to reset password'};
   }
 
-  static Future<List<Map<String, dynamic>>> adminGetAttendanceCorrections({String? siteId}) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/admin/attendance-corrections');
+  static Future<List<Map<String, dynamic>>> adminGetAttendanceCorrections({
+    String? siteId,
+  }) async {
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/admin/attendance-corrections',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['corrections'] is List) {
           return List<Map<String, dynamic>>.from(data['corrections']);
         }
       } catch (e) {
-        debugPrint('API Error in adminGetAttendanceCorrections at $endpoint: $e');
+        debugPrint(
+          'API Error in adminGetAttendanceCorrections at $endpoint: $e',
+        );
       }
     }
     return [];
@@ -1615,26 +1898,40 @@ class ApiService {
     double? newDihadi,
     String? adminNotes,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/admin/attendance-corrections/$attendanceId/review');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/admin/attendance-corrections/$attendanceId/review',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
+        final payload = <String, dynamic>{'decision': decision};
+        if (newDihadi != null) payload['newDihadi'] = newDihadi;
+        if (adminNotes != null) payload['adminNotes'] = adminNotes;
+
         final response = await http
             .post(
               Uri.parse(endpoint),
               headers: _headers,
-              body: jsonEncode({'decision': decision, 'newDihadi': newDihadi, 'adminNotes': adminNotes}),
+              body: jsonEncode(payload),
             )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Reviewed successfully'};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Reviewed successfully',
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to review correction'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to review correction',
+          };
         }
       } catch (e) {
-        debugPrint('API Error in adminReviewAttendanceCorrection at $endpoint: $e');
+        debugPrint(
+          'API Error in adminReviewAttendanceCorrection at $endpoint: $e',
+        );
       }
     }
     return {'success': false, 'message': 'Failed to review correction'};
@@ -1644,7 +1941,10 @@ class ApiService {
   // LABOUR AUTHENTICATION (EMAIL & OTP)
   // ==========================================
 
-  static Future<Map<String, dynamic>> labourLoginWithEmail(String email, String password) async {
+  static Future<Map<String, dynamic>> labourLoginWithEmail(
+    String email,
+    String password,
+  ) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPassword = password.trim();
     final candidateEndpoints = _buildCandidateEndpoints('/auth/labour/login');
@@ -1655,7 +1955,10 @@ class ApiService {
             .post(
               Uri.parse(endpoint),
               headers: _headers,
-              body: jsonEncode({'email': cleanEmail, 'password': cleanPassword}),
+              body: jsonEncode({
+                'email': cleanEmail,
+                'password': cleanPassword,
+              }),
             )
             .timeout(_timeoutDuration);
 
@@ -1676,20 +1979,30 @@ class ApiService {
         } else {
           return {
             'success': false,
-            'message': data['message'] ?? 'Invalid credentials or inactive account',
+            'message':
+                data['message'] ?? 'Invalid credentials or inactive account',
           };
         }
       } catch (e) {
         debugPrint('API Error in labourLoginWithEmail at $endpoint: $e');
       }
     }
-    return {'success': false, 'message': 'Cannot connect to server. Please check your network connection.'};
+    return {
+      'success': false,
+      'message':
+          'Cannot connect to server. Please check your network connection.',
+    };
   }
 
-  static Future<Map<String, dynamic>> labourLoginWithOtp(String mobile, String otp) async {
+  static Future<Map<String, dynamic>> labourLoginWithOtp(
+    String mobile,
+    String otp,
+  ) async {
     final cleanMobile = mobile.trim();
     final cleanOtp = otp.trim();
-    final candidateEndpoints = _buildCandidateEndpoints('/auth/labour/otp-login');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/auth/labour/otp-login',
+    );
 
     for (final endpoint in candidateEndpoints) {
       try {
@@ -1725,7 +2038,11 @@ class ApiService {
         debugPrint('API Error in labourLoginWithOtp at $endpoint: $e');
       }
     }
-    return {'success': false, 'message': 'Cannot connect to server. Please check your network connection.'};
+    return {
+      'success': false,
+      'message':
+          'Cannot connect to server. Please check your network connection.',
+    };
   }
 
   // ==========================================
@@ -1733,10 +2050,14 @@ class ApiService {
   // ==========================================
 
   static Future<Map<String, dynamic>?> getLabourDashboardData() async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/dashboard');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/dashboard',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return Map<String, dynamic>.from(data);
@@ -1753,19 +2074,26 @@ class ApiService {
     String? date,
     String? notes,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/attendance');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/attendance',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
             .post(
               Uri.parse(endpoint),
               headers: _headers,
-              body: jsonEncode({'dihadi': dihadi, 'date': date, 'notes': notes}),
+              body: jsonEncode({
+                'dihadi': dihadi,
+                'date': date,
+                'notes': notes,
+              }),
             )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
-        if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+        if (response.statusCode == 201 ||
+            (response.statusCode == 200 && data['success'] == true)) {
           DataSyncNotifier.instance.notifyDataChanged();
           return {
             'success': true,
@@ -1791,7 +2119,9 @@ class ApiService {
     required double requestedDihadi,
     required String reason,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/attendance/request-correction');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/attendance/request-correction',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
@@ -1809,12 +2139,20 @@ class ApiService {
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Correction submitted'};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Correction submitted',
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to submit correction'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to submit correction',
+          };
         }
       } catch (e) {
-        debugPrint('API Error in labourRequestAttendanceCorrection at $endpoint: $e');
+        debugPrint(
+          'API Error in labourRequestAttendanceCorrection at $endpoint: $e',
+        );
       }
     }
     return {'success': false, 'message': 'Failed to submit correction'};
@@ -1827,24 +2165,34 @@ class ApiService {
     String? endDate,
     String? status,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/reports');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/reports',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final queryParams = <String, String>{};
         if (month != null) queryParams['month'] = month.toString();
         if (year != null) queryParams['year'] = year.toString();
-        if (startDate != null && startDate.isNotEmpty) queryParams['startDate'] = startDate;
-        if (endDate != null && endDate.isNotEmpty) queryParams['endDate'] = endDate;
+        if (startDate != null && startDate.isNotEmpty)
+          queryParams['startDate'] = startDate;
+        if (endDate != null && endDate.isNotEmpty)
+          queryParams['endDate'] = endDate;
         if (status != null && status.isNotEmpty) queryParams['status'] = status;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http.get(uri, headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(uri, headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return {
             'success': true,
-            'summary': data['summary'] != null ? Map<String, dynamic>.from(data['summary']) : {},
-            'records': data['records'] is List ? List<Map<String, dynamic>>.from(data['records']) : [],
+            'summary': data['summary'] != null
+                ? Map<String, dynamic>.from(data['summary'])
+                : {},
+            'records': data['records'] is List
+                ? List<Map<String, dynamic>>.from(data['records'])
+                : [],
           };
         }
       } catch (e) {
@@ -1855,20 +2203,30 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> getLabourEarningsAndPayments() async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/earnings');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/earnings',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http.get(Uri.parse(endpoint), headers: _headers).timeout(_timeoutDuration);
+        final response = await http
+            .get(Uri.parse(endpoint), headers: _headers)
+            .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           return {
             'success': true,
-            'summary': data['summary'] != null ? Map<String, dynamic>.from(data['summary']) : {},
-            'payments': data['payments'] is List ? List<Map<String, dynamic>>.from(data['payments']) : [],
+            'summary': data['summary'] != null
+                ? Map<String, dynamic>.from(data['summary'])
+                : {},
+            'payments': data['payments'] is List
+                ? List<Map<String, dynamic>>.from(data['payments'])
+                : [],
           };
         }
       } catch (e) {
-        debugPrint('API Error in getLabourEarningsAndPayments at $endpoint: $e');
+        debugPrint(
+          'API Error in getLabourEarningsAndPayments at $endpoint: $e',
+        );
       }
     }
     return {'success': false, 'summary': {}, 'payments': []};
@@ -1879,23 +2237,36 @@ class ApiService {
     String? address,
     String? avatarUrl,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/profile');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/profile',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
             .put(
               Uri.parse(endpoint),
               headers: _headers,
-              body: jsonEncode({'name': name, 'address': address, 'avatarUrl': avatarUrl}),
+              body: jsonEncode({
+                'name': name,
+                'address': address,
+                'avatarUrl': avatarUrl,
+              }),
             )
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
           DataSyncNotifier.instance.notifyDataChanged();
-          return {'success': true, 'message': data['message'] ?? 'Profile updated', 'user': data['user']};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Profile updated',
+            'user': data['user'],
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to update profile'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to update profile',
+          };
         }
       } catch (e) {
         debugPrint('API Error in updateLabourProfile at $endpoint: $e');
@@ -1909,7 +2280,9 @@ class ApiService {
     required String newPassword,
     required String confirmPassword,
   }) async {
-    final candidateEndpoints = _buildCandidateEndpoints('/labours/panel/change-password');
+    final candidateEndpoints = _buildCandidateEndpoints(
+      '/labours/panel/change-password',
+    );
     for (final endpoint in candidateEndpoints) {
       try {
         final response = await http
@@ -1926,9 +2299,15 @@ class ApiService {
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
-          return {'success': true, 'message': data['message'] ?? 'Password changed successfully'};
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Password changed successfully',
+          };
         } else {
-          return {'success': false, 'message': data['message'] ?? 'Failed to change password'};
+          return {
+            'success': false,
+            'message': data['message'] ?? 'Failed to change password',
+          };
         }
       } catch (e) {
         debugPrint('API Error in changeLabourPassword at $endpoint: $e');
@@ -1937,4 +2316,3 @@ class ApiService {
     return {'success': false, 'message': 'Failed to change password'};
   }
 }
-

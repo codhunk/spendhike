@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../config/responsive_utils.dart';
 import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../widgets/auth_illusion_container.dart';
@@ -36,30 +37,36 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = ResponsiveUtils.isCompact(context);
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, _) {
         final colors = AppTheme.of(context);
         return Scaffold(
           backgroundColor: colors.background,
-          body: AuthIllusionBackground(
-            child: Center(
-              child: ScrollConfiguration(
-                behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                child: SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildHeader(),
-                        const SizedBox(height: 14),
-                        _buildSignupForm(),
-                        const SizedBox(height: 14),
-                        _buildFooter(),
-                      ],
+          body: SafeArea(
+            child: AuthIllusionBackground(
+              child: Center(
+                child: ScrollConfiguration(
+                  behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 14.0 : 20.0,
+                      vertical: 16.0,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _buildHeader(),
+                          const SizedBox(height: 14),
+                          _buildSignupForm(),
+                          const SizedBox(height: 14),
+                          _buildFooter(),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -67,7 +74,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
           ),
         );
-    },
+      },
     );
   }
 

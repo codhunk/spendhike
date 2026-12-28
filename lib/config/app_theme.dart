@@ -9,7 +9,7 @@ class AppTheme {
   static const Color accentAmber = Color(0xFFF59E0B);
   static const Color accentRed = Color(0xFFEF4444);
 
-  // Light Tokens
+  // Light Tokens (Clean, airy, high-contrast light palette)
   static const Color lightBg = Color(0xFFF8FAFC);
   static const Color lightSurface = Colors.white;
   static const Color lightSurfaceSecondary = Color(0xFFF1F5F9);
@@ -64,8 +64,13 @@ class AppTheme {
     return isDark ? darkSemantic : lightSemantic;
   }
 
-  /// Light ThemeData
-  static ThemeData get lightTheme {
+  /// Cached Light ThemeData (built once for fast rebuilds)
+  static final ThemeData lightTheme = _buildLightTheme();
+
+  /// Cached Dark ThemeData (built once for fast rebuilds)
+  static final ThemeData darkTheme = _buildDarkTheme();
+
+  static ThemeData _buildLightTheme() {
     final baseText = ThemeData.light().textTheme;
     return ThemeData(
       useMaterial3: true,
@@ -74,6 +79,16 @@ class AppTheme {
       scaffoldBackgroundColor: lightBg,
       cardColor: lightSurface,
       dividerColor: lightBorder,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       textTheme: GoogleFonts.poppinsTextTheme(baseText).apply(
         bodyColor: lightTextPrimary,
         displayColor: lightTextPrimary,
@@ -92,7 +107,7 @@ class AppTheme {
         surfaceContainerHighest: lightSurfaceSecondary,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: lightBg,
+        backgroundColor: lightSurface,
         foregroundColor: lightTextPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -100,7 +115,7 @@ class AppTheme {
         iconTheme: const IconThemeData(color: lightTextPrimary),
         titleTextStyle: GoogleFonts.poppins(
           color: lightTextPrimary,
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -116,7 +131,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: lightSurface,
         surfaceTintColor: lightSurface,
-        elevation: 4,
+        elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titleTextStyle: GoogleFonts.poppins(
           color: lightTextPrimary,
@@ -135,7 +150,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: lightSurfaceSecondary,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: lightBorder),
@@ -154,11 +170,11 @@ class AppTheme {
         ),
         hintStyle: GoogleFonts.poppins(
           color: lightTextMuted,
-          fontSize: 14,
+          fontSize: 13,
         ),
         labelStyle: GoogleFonts.poppins(
           color: lightTextSecondary,
-          fontSize: 14,
+          fontSize: 13,
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -170,7 +186,7 @@ class AppTheme {
         backgroundColor: lightSurface,
         selectedItemColor: primaryBlue,
         unselectedItemColor: lightTextMuted,
-        elevation: 8,
+        elevation: 4,
         type: BottomNavigationBarType.fixed,
       ),
       drawerTheme: const DrawerThemeData(
@@ -178,15 +194,14 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: lightTextPrimary,
-        contentTextStyle: GoogleFonts.poppins(color: Colors.white, fontSize: 14),
+        contentTextStyle: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  /// Dark ThemeData
-  static ThemeData get darkTheme {
+  static ThemeData _buildDarkTheme() {
     final baseText = ThemeData.dark().textTheme;
     return ThemeData(
       useMaterial3: true,
@@ -195,6 +210,16 @@ class AppTheme {
       scaffoldBackgroundColor: darkBg,
       cardColor: darkSurface,
       dividerColor: darkBorder,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       textTheme: GoogleFonts.poppinsTextTheme(baseText).apply(
         bodyColor: darkTextPrimary,
         displayColor: darkTextPrimary,
@@ -213,7 +238,7 @@ class AppTheme {
         surfaceContainerHighest: darkSurfaceSecondary,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: darkBg,
+        backgroundColor: darkSurface,
         foregroundColor: darkTextPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -221,7 +246,7 @@ class AppTheme {
         iconTheme: const IconThemeData(color: darkTextPrimary),
         titleTextStyle: GoogleFonts.poppins(
           color: darkTextPrimary,
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -237,7 +262,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: darkSurface,
         surfaceTintColor: darkSurface,
-        elevation: 4,
+        elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titleTextStyle: GoogleFonts.poppins(
           color: darkTextPrimary,
@@ -256,7 +281,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkSurfaceSecondary,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: darkBorder),
@@ -275,11 +301,11 @@ class AppTheme {
         ),
         hintStyle: GoogleFonts.poppins(
           color: darkTextMuted,
-          fontSize: 14,
+          fontSize: 13,
         ),
         labelStyle: GoogleFonts.poppins(
           color: darkTextSecondary,
-          fontSize: 14,
+          fontSize: 13,
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -291,7 +317,7 @@ class AppTheme {
         backgroundColor: darkSurface,
         selectedItemColor: primaryBlueDark,
         unselectedItemColor: darkTextMuted,
-        elevation: 8,
+        elevation: 4,
         type: BottomNavigationBarType.fixed,
       ),
       drawerTheme: const DrawerThemeData(
@@ -299,7 +325,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: darkSurfaceSecondary,
-        contentTextStyle: GoogleFonts.poppins(color: darkTextPrimary, fontSize: 14),
+        contentTextStyle: GoogleFonts.poppins(color: darkTextPrimary, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         behavior: SnackBarBehavior.floating,
       ),
