@@ -189,6 +189,10 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                   text: _tr('Dashboard'),
                 ),
                 Tab(
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  text: _tr('Site Kharcha'),
+                ),
+                Tab(
                   icon: const Icon(Icons.how_to_reg_outlined),
                   text: _tr('Daily Attendance'),
                 ),
@@ -199,10 +203,6 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                 Tab(
                   icon: const Icon(Icons.payment_outlined),
                   text: _tr('Payments & Advances'),
-                ),
-                Tab(
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  text: _tr('Site Kharcha'),
                 ),
                 Tab(
                   icon: const Icon(Icons.analytics_outlined),
@@ -217,10 +217,10 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                   controller: _tabController,
                   children: [
                     _buildDashboardTab(),
+                    _buildSiteKharchaTab(),
                     _buildAttendanceTab(),
                     _buildLabourersTab(),
                     _buildPaymentsTab(),
-                    _buildSiteKharchaTab(),
                     _buildReportsTab(),
                   ],
                 ),
@@ -243,6 +243,8 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     final totalAdvance = d['totalAdvance'] ?? 0;
     final totalOutstanding = d['totalOutstanding'] ?? 0;
     final totalSiteKharcha = d['totalSiteKharcha'] ?? 0;
+    final totalSiteKharchaShare = d['totalSiteKharchaShare'] ?? 0;
+    final totalNetEarned = d['totalNetEarned'] ?? totalEarned;
     final totalLabourCost = d['totalLabourCost'] ?? 0;
 
     return RefreshIndicator(
@@ -612,6 +614,18 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                       formatCompactCurrency(totalSiteKharcha),
                       Icons.local_cafe,
                       const Color(0xFF8B5CF6),
+                    ),
+                    _buildDashCard(
+                      _tr('ALLOCATED SITE KHARCHA'),
+                      formatCompactCurrency(totalSiteKharchaShare),
+                      Icons.group,
+                      const Color(0xFF7C3AED),
+                    ),
+                    _buildDashCard(
+                      _tr('NET EARNINGS AFTER SITE KHARCHA'),
+                      formatCompactCurrency(totalNetEarned),
+                      Icons.savings,
+                      const Color(0xFF0F766E),
                     ),
                     _buildDashCard(
                       _tr('MONTHLY DIHADI TOTAL'),
@@ -1396,7 +1410,7 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     }
   }
 
-  // ─── 3. LABOURERS TAB ──────────────────────────────────────────────────────
+  // ─── 4. LABOURERS TAB ──────────────────────────────────────────────────────
   Widget _buildLabourersTab() {
     final colors = AppTheme.of(context);
     return Column(
@@ -1578,7 +1592,7 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     );
   }
 
-  // ─── 4. PAYMENTS & ADVANCES TAB ───────────────────────────────────────────
+  // ─── 5. PAYMENTS & ADVANCES TAB ───────────────────────────────────────────
   Widget _buildPaymentsTab() {
     final colors = AppTheme.of(context);
     return SingleChildScrollView(
@@ -1654,7 +1668,7 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     );
   }
 
-  // ─── 5. SITE KHARCHA TAB ──────────────────────────────────────────────────
+  // ─── 2. SITE KHARCHA TAB ──────────────────────────────────────────────────
   Widget _buildSiteKharchaTab() {
     final colors = AppTheme.of(context);
     return SingleChildScrollView(
@@ -1739,6 +1753,15 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                 final amount = exp['amount'] ?? 0;
                 final dateStr = (exp['date'] ?? '').toString().split('T').first;
                 final desc = exp['description'] ?? '';
+                final allocations = exp['allocations'] is List
+                    ? List<Map<String, dynamic>>.from(exp['allocations'])
+                    : <Map<String, dynamic>>[];
+                final allocatedShares = allocations
+                    .map((allocation) => allocation['amount'].toString())
+                    .toSet();
+                final allocationSummary = allocations.isEmpty
+                    ? ''
+                    : '\n${_tr('Shared among')} ${allocations.length} ${_tr('workers')}${allocatedShares.length == 1 ? ' • ${_tr('Share per worker')}: ${formatCompactCurrency(allocations.first['amount'])}' : ''}';
 
                 return Card(
                   child: ListTile(
@@ -1755,8 +1778,9 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '$dateStr${desc.isNotEmpty ? ' • $desc' : ''}',
+                      '$dateStr${desc.isNotEmpty ? ' • $desc' : ''}$allocationSummary',
                       style: TextStyle(color: colors.textSecondary),
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: Text(
@@ -1920,6 +1944,8 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                   DataColumn(label: Text(_tr('Total Earned'))),
                   DataColumn(label: Text(_tr('Total Paid'))),
                   DataColumn(label: Text(_tr('Site Kharcha'))),
+                  DataColumn(label: Text(_tr('Site Kharcha Share'))),
+                  DataColumn(label: Text(_tr('Net Earnings'))),
                   DataColumn(label: Text(_tr('Total Labour Cost'))),
                 ],
                 rows: _siteReport.map((row) {
@@ -1975,6 +2001,24 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                           formatCompactCurrency(row['siteKharcha'] ?? 0),
                           style: const TextStyle(
                             color: Colors.purple,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['siteKharchaShare'] ?? 0),
+                          style: const TextStyle(
+                            color: Colors.deepPurple,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          formatCompactCurrency(row['netEarned'] ?? 0),
+                          style: TextStyle(
+                            color: colors.success,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -2808,6 +2852,8 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     final descCtrl = TextEditingController();
     String category = 'Food';
     String pmtMethod = 'Cash';
+    String? modalSiteId =
+        _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null);
     bool isSaving = false;
 
     showDialog(
@@ -2820,6 +2866,25 @@ class _LabourMainScreenState extends State<LabourMainScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  DropdownButtonFormField<String>(
+                    value: modalSiteId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: _tr('Select Site/Project'),
+                    ),
+                    items: _sites
+                        .map(
+                          (site) => DropdownMenuItem<String>(
+                            value: site.id,
+                            child: Text(site.title),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      setModalState(() => modalSiteId = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: category,
                     decoration: InputDecoration(labelText: _tr('Category *')),
@@ -2907,13 +2972,20 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                           );
                           return;
                         }
+                        if (modalSiteId == null || modalSiteId!.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(_tr('Please select a site.')),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                          return;
+                        }
 
                         setModalState(() => isSaving = true);
 
                         final res = await ApiService.recordLabourExpense({
-                          'siteId':
-                              _selectedSiteId ??
-                              (_sites.isNotEmpty ? _sites.first.id : null),
+                          'siteId': modalSiteId,
                           'category': category,
                           'amount': amt,
                           'paymentMethod': pmtMethod,
@@ -2923,6 +2995,7 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                         if (!context.mounted) return;
 
                         if (res['success'] == true) {
+                          setState(() => _selectedSiteId = modalSiteId);
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

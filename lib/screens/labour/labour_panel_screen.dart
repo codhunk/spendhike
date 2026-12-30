@@ -678,6 +678,8 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
     final totalEarned =
         (summary['totalEarned'] ?? summary['totalDihadiEarned'] ?? 0)
             .toDouble();
+    final siteKharchaShare = (summary['totalSiteKharchaShare'] ?? 0).toDouble();
+    final netEarned = (summary['netEarned'] ?? totalEarned).toDouble();
     final totalAdvance = (summary['totalAdvance'] ?? 0).toDouble();
     final totalPaid = (summary['totalPaidAmount'] ?? summary['totalPaid'] ?? 0)
         .toDouble();
@@ -885,10 +887,24 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
                       colors: colors,
                     ),
                     _buildStatCard(
-                      title: _tr('Total Earning'),
+                      title: _tr('Gross Earnings'),
                       value: _formatCurrency(totalEarned),
                       icon: Icons.account_balance_wallet,
                       iconColor: Colors.green.shade700,
+                      colors: colors,
+                    ),
+                    _buildStatCard(
+                      title: _tr('Site Kharcha Share'),
+                      value: _formatCurrency(siteKharchaShare),
+                      icon: Icons.local_cafe,
+                      iconColor: Colors.deepPurple,
+                      colors: colors,
+                    ),
+                    _buildStatCard(
+                      title: _tr('Net Earnings'),
+                      value: _formatCurrency(netEarned),
+                      icon: Icons.savings,
+                      iconColor: Colors.teal,
                       colors: colors,
                     ),
                     _buildStatCard(
@@ -904,7 +920,7 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
                       icon: Icons.pending_actions,
                       iconColor: pendingPayment > 0
                           ? Colors.purple
-                          : Colors.grey,
+                          : (pendingPayment < 0 ? Colors.red : Colors.grey),
                       colors: colors,
                     ),
                     _buildStatCard(
@@ -1357,6 +1373,9 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
                 _earningsSummary['totalAdvanced'] ??
                 0)
             .toDouble();
+    final siteKharchaShare = (_earningsSummary['totalSiteKharchaShare'] ?? 0)
+        .toDouble();
+    final netEarnings = (_earningsSummary['netEarnings'] ?? totalE).toDouble();
     final pending = (_earningsSummary['pendingPayment'] ?? 0).toDouble();
 
     return RefreshIndicator(
@@ -1395,7 +1414,7 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _tr(
-                      '• Total Earnings = Sum of Approved Attendance Dihadi × Applicable Daily Wage\n• Pending Payment = Total Earnings − Total Payments Recorded',
+                      '• Gross Earnings = Approved Attendance Dihadi × Applicable Daily Wage\n• Net Earnings = Gross Earnings − Site Kharcha Share\n• Pending Payment = Net Earnings − Total Payments Recorded',
                     ),
                     style: TextStyle(
                       fontSize: 12,
@@ -1446,7 +1465,31 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
                   child: _buildFinancialTile(
                     title: _tr('Pending Balance'),
                     amount: pending,
-                    color: pending > 0 ? Colors.purple : Colors.grey,
+                    color: pending > 0
+                        ? Colors.purple
+                        : (pending < 0 ? Colors.red : Colors.grey),
+                    colors: colors,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildFinancialTile(
+                    title: _tr('Site Kharcha Share'),
+                    amount: siteKharchaShare,
+                    color: Colors.deepPurple,
+                    colors: colors,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildFinancialTile(
+                    title: _tr('Net Earnings'),
+                    amount: netEarnings,
+                    color: Colors.teal,
                     colors: colors,
                   ),
                 ),

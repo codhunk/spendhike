@@ -24,6 +24,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
   List<dynamic> _ledger = [];
   List<dynamic> _attendance = [];
   List<dynamic> _payments = [];
+  List<GroupModel> _sites = [];
 
   String _tr(String key) => AppSettings.instance.tr(key);
 
@@ -50,11 +51,13 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
       ApiService.getLabourLedger(widget.labourId),
       ApiService.getAttendance(labourId: widget.labourId),
       ApiService.getLabourPayments(widget.labourId),
+      ApiService.getGroups(),
     ]);
 
     final ledgerData = results[0] as Map<String, dynamic>?;
     final attData = results[1] as List<Map<String, dynamic>>;
     final pmtData = results[2] as List<Map<String, dynamic>>;
+    final sites = results[3] as List<GroupModel>;
 
     if (mounted) {
       setState(() {
@@ -65,6 +68,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
         }
         _attendance = attData;
         _payments = pmtData;
+        _sites = sites;
         _isLoading = false;
       });
     }
@@ -121,6 +125,8 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
 
         final totalDihadi = _summary?['totalDihadi'] ?? 0;
         final totalEarned = _summary?['totalEarned'] ?? 0;
+        final siteKharchaShare = _summary?['totalSiteKharchaShare'] ?? 0;
+        final netEarned = _summary?['netEarned'] ?? totalEarned;
         final totalPaid = _summary?['totalPaid'] ?? 0;
         final totalAdvance = _summary?['totalAdvance'] ?? 0;
         final totalDeduction = _summary?['totalDeduction'] ?? 0;
@@ -234,6 +240,8 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                 isCarigar: isCarigar,
                 totalDihadi: totalDihadi,
                 totalEarned: totalEarned,
+                siteKharchaShare: siteKharchaShare,
+                netEarned: netEarned,
                 totalPaid: totalPaid,
                 totalAdvance: totalAdvance,
                 totalDeduction: totalDeduction,
@@ -265,6 +273,8 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
     required bool isCarigar,
     required num totalDihadi,
     required num totalEarned,
+    required num siteKharchaShare,
+    required num netEarned,
     required num totalPaid,
     required num totalAdvance,
     required num totalDeduction,
@@ -406,6 +416,18 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                     Colors.indigo,
                   ),
                   _buildSummaryTile(
+                    _tr('Site Kharcha Share'),
+                    formatCompactCurrency(siteKharchaShare),
+                    Icons.local_cafe,
+                    Colors.deepPurple,
+                  ),
+                  _buildSummaryTile(
+                    _tr('Net Earnings'),
+                    formatCompactCurrency(netEarned),
+                    Icons.account_balance_wallet,
+                    Colors.teal,
+                  ),
+                  _buildSummaryTile(
                     _tr('Total Paid'),
                     formatCompactCurrency(totalPaid),
                     Icons.check_circle,
@@ -427,7 +449,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                     _tr('Outstanding Balance'),
                     formatCompactCurrency(outstanding),
                     Icons.account_balance_wallet,
-                    outstanding > 0 ? Colors.red : Colors.green,
+                    outstanding != 0 ? Colors.red : Colors.green,
                   ),
                 ],
               );
@@ -757,6 +779,13 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
     );
     String type = _labourData!['labourType'] ?? 'Helper';
     String status = _labourData!['status'] ?? 'Active';
+    final assignedSite = _labourData!['siteId'];
+    final currentSiteId = assignedSite is Map
+        ? (assignedSite['_id'] ?? assignedSite['id'])?.toString()
+        : assignedSite?.toString();
+    String? siteId = _sites.any((site) => site.id == currentSiteId)
+        ? currentSiteId
+        : null;
     bool isSaving = false;
 
     showDialog(
@@ -820,6 +849,27 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 12),
+                  if (_sites.isNotEmpty) ...[
+                    DropdownButtonFormField<String>(
+                      value: siteId,
+                      decoration: InputDecoration(
+                        labelText: _tr('Assigned Site'),
+                      ),
+                      hint: Text(_tr('Select Site')),
+                      items: _sites
+                          .map(
+                            (site) => DropdownMenuItem(
+                              value: site.id,
+                              child: Text(site.title),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        setModalState(() => siteId = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   DropdownButtonFormField<String>(
                     value: status,
                     decoration: InputDecoration(
@@ -879,6 +929,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                             'dihadiRate': double.tryParse(rateCtrl.text) ?? 800,
                             'address': addressCtrl.text.trim(),
                             'status': status,
+                            if (siteId != null) 'siteId': siteId,
                           },
                         );
 
