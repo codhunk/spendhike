@@ -369,39 +369,9 @@ class InvitationModel {
 }
 
 String formatCompactNumber(num value) {
-  final absValue = value.abs();
-  if (!value.isFinite || absValue < 1000) {
-    return value.toStringAsFixed(2);
-  }
+  if (!value.isFinite) return value.toString();
   final sign = value < 0 ? '-' : '';
-
-  late final double divisor;
-  late final String suffix;
-  if (absValue >= 1e12) {
-    divisor = 1e12;
-    suffix = 'T';
-  } else if (absValue >= 1e9) {
-    divisor = 1e9;
-    suffix = 'B';
-  } else if (absValue >= 1e6) {
-    divisor = 1e6;
-    suffix = 'M';
-  } else {
-    divisor = 1e3;
-    suffix = 'K';
-  }
-
-  final compactValue = absValue / divisor;
-  if (suffix == 'K' && compactValue >= 999.995) return '${sign}1M';
-
-  final decimalPlaces = compactValue >= 100 ? 0 : 2;
-  var formatted = compactValue.toStringAsFixed(decimalPlaces);
-  if (formatted.contains('.')) {
-    formatted = formatted
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
-  }
-  return '$sign$formatted$suffix';
+  return '$sign${value.abs().toStringAsFixed(2)}';
 }
 
 String formatCompactCurrency(dynamic amountVal, {String prefix = ''}) {
@@ -426,10 +396,14 @@ String formatCompactCurrency(dynamic amountVal, {String prefix = ''}) {
     final compactValue = compactMatch.group(2)!.replaceAll(',', '');
     final suffix = compactMatch.group(3)!.toUpperCase();
     final parsedCompactValue = double.parse(compactValue);
-    if (suffix == 'K' && parsedCompactValue < 1) {
-      return '$displayedSign₹${formatCompactNumber(parsedCompactValue * 1000)}';
-    }
-    return '$displayedSign₹$compactValue$suffix';
+    final multiplier = switch (suffix) {
+      'K' => 1e3,
+      'M' => 1e6,
+      'B' => 1e9,
+      'T' => 1e12,
+      _ => 1.0,
+    };
+    return '$displayedSign₹${formatCompactNumber(parsedCompactValue * multiplier)}';
   }
 
   final cleaned = raw.replaceAll(',', '').replaceAll(RegExp(r'[^0-9.\-]'), '');

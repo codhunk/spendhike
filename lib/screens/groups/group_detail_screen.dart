@@ -497,9 +497,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final iconColor = isReceived ? colors.success : colors.error;
     final iconData = isReceived ? Icons.download : Icons.outbound;
 
-    final dateStr = item['createdAt'] != null
+    final transactionDate = item['transactionDate'] ?? item['createdAt'];
+    final dateStr = transactionDate != null
         ? DateTime.tryParse(
-                item['createdAt'].toString(),
+                transactionDate.toString(),
               )?.toLocal().toString().split('.')[0] ??
               ''
         : '';
@@ -584,6 +585,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final currentCategory = item['category'] ?? 'Labour';
     final currentMethod = item['paymentMethod'] ?? 'Cash';
     final currentNotes = item['description'] ?? '';
+    var selectedDate =
+        DateTime.tryParse(
+          (item['transactionDate'] ?? item['createdAt'] ?? '').toString(),
+        )?.toLocal() ??
+        DateTime.now();
 
     final amountCtrl = TextEditingController(text: currentAmount);
     final notesCtrl = TextEditingController(text: currentNotes);
@@ -777,6 +783,37 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               ),
               const SizedBox(height: 12),
 
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final chosenDate = await showDatePicker(
+                    context: ctx,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime(2100),
+                  );
+                  if (chosenDate != null) {
+                    setModalState(
+                      () => selectedDate = DateTime(
+                        chosenDate.year,
+                        chosenDate.month,
+                        chosenDate.day,
+                      ),
+                    );
+                  }
+                },
+                icon: Icon(Icons.calendar_today, color: colors.primary),
+                label: Text(
+                  '${_tr('Date')}: ${selectedDate.year.toString().padLeft(4, '0')}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}',
+                  style: TextStyle(color: colors.textPrimary),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  alignment: Alignment.centerLeft,
+                  side: BorderSide(color: colors.border),
+                ),
+              ),
+              const SizedBox(height: 12),
+
               // Notes Input
               TextField(
                 controller: notesCtrl,
@@ -814,6 +851,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       type: selectedType,
                       category: selectedCategory,
                       amount: amountCtrl.text.trim(),
+                      transactionDate: selectedDate,
                       paymentMethod: selectedMethod,
                       notes: notesCtrl.text.trim(),
                     );
@@ -829,7 +867,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
-                    _refreshData();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
@@ -845,6 +882,70 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final sheetNavigator = Navigator.of(ctx);
+                    final confirmed = await showDialog<bool>(
+                      context: ctx,
+                      builder: (dialogContext) => AlertDialog(
+                        backgroundColor: colors.surface,
+                        title: Text(
+                          _tr('Delete transaction?'),
+                          style: TextStyle(color: colors.textPrimary),
+                        ),
+                        content: Text(
+                          _tr('This transaction will be permanently deleted.'),
+                          style: TextStyle(color: colors.textSecondary),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: Text(_tr('Cancel')),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text(
+                              _tr('Delete'),
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true) return;
+
+                    sheetNavigator.pop();
+                    final res = await ApiService.deleteTransaction(
+                      transactionId: txId.toString(),
+                    );
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          _tr(res['message'] ?? 'Failed to delete transaction'),
+                        ),
+                        backgroundColor: res['success'] == true
+                            ? colors.success
+                            : colors.error,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  icon: Icon(Icons.delete_outline, color: colors.error),
+                  label: Text(
+                    _tr('Delete'),
+                    style: TextStyle(color: colors.error),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    side: BorderSide(color: colors.error),
                   ),
                 ),
               ),

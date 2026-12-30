@@ -29,8 +29,7 @@ class _LabourPanelScreenState extends State<LabourPanelScreen> {
   String _formatCurrency(dynamic amount) {
     final value = amount is num ? amount : num.tryParse(amount.toString());
     if (value == null) return '₹$amount';
-    if (value.abs() >= 1000) return formatCompactCurrency(value);
-    return '₹${value.toStringAsFixed(0)}';
+    return formatCompactCurrency(value);
   }
 
   String _formatDate(DateTime dt) {

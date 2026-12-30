@@ -93,7 +93,8 @@ class AppTranslations {
     "Don't have an account? ": "Don't have an account? ",
     'Create an Account': 'Create an Account',
     'Create your account': 'Create your account',
-    'Join SpendHike to start managing your complex financial data with precision.': 'Join SpendHike to start managing your complex financial data with precision.',
+    'Join SpendHike to start managing your complex financial data with precision.':
+        'Join SpendHike to start managing your complex financial data with precision.',
     'OR CONTINUE WITH': 'OR CONTINUE WITH',
     'Fingerprint': 'Fingerprint',
     'Face ID': 'Face ID',
@@ -105,7 +106,8 @@ class AppTranslations {
     '6-DIGIT VERIFICATION OTP': '6-DIGIT VERIFICATION OTP',
     'YOUR NAME (FOR NEW ACCOUNT)': 'YOUR NAME (FOR NEW ACCOUNT)',
     'OTP sent successfully!': 'OTP sent successfully!',
-    'Enter your registered email address. We will send you a link to reset your password.': 'Enter your registered email address. We will send you a link to reset your password.',
+    'Enter your registered email address. We will send you a link to reset your password.':
+        'Enter your registered email address. We will send you a link to reset your password.',
     'Sending reset link...': 'Sending reset link...',
     'Reset email sent!': 'Reset email sent!',
     'Failed to send reset email': 'Failed to send reset email',
@@ -113,14 +115,21 @@ class AppTranslations {
     'Please enter a valid email address': 'Please enter a valid email address',
     'Please enter your password': 'Please enter your password',
     'Please enter your mobile number': 'Please enter your mobile number',
-    'Please enter a valid 10-digit mobile number': 'Please enter a valid 10-digit mobile number',
-    'Name must be at least 2 characters long': 'Name must be at least 2 characters long',
-    'Password must be at least 6 characters long': 'Password must be at least 6 characters long',
-    'You must agree to the Terms & Conditions and Privacy Policy.': 'You must agree to the Terms & Conditions and Privacy Policy.',
-    'Account created successfully! Welcome to SpendHike.': 'Account created successfully! Welcome to SpendHike.',
-    'Login failed. Please check your credentials.': 'Login failed. Please check your credentials.',
+    'Please enter a valid 10-digit mobile number':
+        'Please enter a valid 10-digit mobile number',
+    'Name must be at least 2 characters long':
+        'Name must be at least 2 characters long',
+    'Password must be at least 6 characters long':
+        'Password must be at least 6 characters long',
+    'You must agree to the Terms & Conditions and Privacy Policy.':
+        'You must agree to the Terms & Conditions and Privacy Policy.',
+    'Account created successfully! Welcome to SpendHike.':
+        'Account created successfully! Welcome to SpendHike.',
+    'Login failed. Please check your credentials.':
+        'Login failed. Please check your credentials.',
     'Real-time Financial Control': 'Real-time Financial Control',
-    'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.': 'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.',
+    'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.':
+        'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.',
     'Enter the 6-digit code': 'Enter the 6-digit code',
     'Invalid OTP code.': 'Invalid OTP code.',
     'Failed to send OTP.': 'Failed to send OTP.',
@@ -129,7 +138,8 @@ class AppTranslations {
 
     // Passcode Screens
     'Create Passcode': 'Create Passcode',
-    'Set a secure passcode to protect your SpendHike account and transaction ledgers.': 'Set a secure passcode to protect your SpendHike account and transaction ledgers.',
+    'Set a secure passcode to protect your SpendHike account and transaction ledgers.':
+        'Set a secure passcode to protect your SpendHike account and transaction ledgers.',
     '4 Digits': '4 Digits',
     '6 Digits': '6 Digits',
     'Confirm Passcode': 'Confirm Passcode',
@@ -137,24 +147,30 @@ class AppTranslations {
     'Confirm & Finish': 'Confirm & Finish',
     'Passcode set successfully!': 'Passcode set successfully!',
     'Passcode updated successfully!': 'Passcode updated successfully!',
-    'Passcodes do not match. Please try again.': 'Passcodes do not match. Please try again.',
+    'Passcodes do not match. Please try again.':
+        'Passcodes do not match. Please try again.',
     'App Locked': 'App Locked',
     'Welcome Back': 'Welcome Back',
-    'Enter your passcode to unlock SpendHike': 'Enter your passcode to unlock SpendHike',
-    'Incorrect passcode. Please try again.': 'Incorrect passcode. Please try again.',
+    'Enter your passcode to unlock SpendHike':
+        'Enter your passcode to unlock SpendHike',
+    'Incorrect passcode. Please try again.':
+        'Incorrect passcode. Please try again.',
     'Forgot Passcode?': 'Forgot Passcode?',
     'Log Out': 'Log Out',
     'Reset Passcode': 'Reset Passcode',
-    'For your security, please enter your account password to verify your identity before setting a new passcode.': 'For your security, please enter your account password to verify your identity before setting a new passcode.',
+    'For your security, please enter your account password to verify your identity before setting a new passcode.':
+        'For your security, please enter your account password to verify your identity before setting a new passcode.',
     'Account Password': 'Account Password',
     'Enter your password': 'Enter your password',
     'Verify Password': 'Verify Password',
     'Password is required': 'Password is required',
-    'Incorrect password. Please try again.': 'Incorrect password. Please try again.',
+    'Incorrect password. Please try again.':
+        'Incorrect password. Please try again.',
     'New Passcode': 'New Passcode',
     'Passcode Settings': 'Passcode Settings',
     'Enter Passcode': 'Enter Passcode',
-    'Select length and enter your passcode.': 'Select length and enter your passcode.',
+    'Select length and enter your passcode.':
+        'Select length and enter your passcode.',
     'Save Passcode': 'Save Passcode',
     'Failed to update passcode': 'Failed to update passcode',
 
@@ -234,7 +250,8 @@ class AppTranslations {
     'Attendance saved successfully!': 'Attendance saved successfully!',
     'Failed to save attendance': 'Failed to save attendance',
     'Please select a site.': 'Please select a site.',
-    'No active labourers assigned to this site.': 'No active labourers assigned to this site.',
+    'No active labourers assigned to this site.':
+        'No active labourers assigned to this site.',
     'No labourers found.': 'No labourers found.',
     'Payments & Advances Log': 'Payments & Advances Log',
     'Record Payment / Advance': 'Record Payment / Advance',
@@ -327,9 +344,11 @@ class AppTranslations {
     'Viewer': 'Viewer',
     'Send Invitation': 'Send Invitation',
     'Confirm & Save': 'Confirm & Save',
-    'Search groups, projects or ledgers...': 'Search groups, projects or ledgers...',
+    'Search groups, projects or ledgers...':
+        'Search groups, projects or ledgers...',
     'No Project Groups Found': 'No Project Groups Found',
-    'Create your first group ledger to track site expenses.': 'Create your first group ledger to track site expenses.',
+    'Create your first group ledger to track site expenses.':
+        'Create your first group ledger to track site expenses.',
     'Create First Group': 'Create First Group',
     'REMAINING BALANCE': 'REMAINING BALANCE',
     'Remaining Balance': 'Remaining Balance',
@@ -340,19 +359,29 @@ class AppTranslations {
     'TOTAL TRANSACTIONS': 'TOTAL TRANSACTIONS',
     'Total Transactions': 'Total Transactions',
     'Transaction History (Tap to Edit)': 'Transaction History (Tap to Edit)',
-    'No transactions found for this filter.': 'No transactions found for this filter.',
+    'No transactions found for this filter.':
+        'No transactions found for this filter.',
     'Edit Transaction (Author)': 'Edit Transaction (Author)',
+    'Delete transaction?': 'Delete transaction?',
+    'This transaction will be permanently deleted.':
+        'This transaction will be permanently deleted.',
+    'Failed to delete transaction': 'Failed to delete transaction',
+    'Failed to update transaction': 'Failed to update transaction',
     'Amount (₹)': 'Amount (₹)',
     'Save Changes': 'Save Changes',
     'Transaction updated': 'Transaction updated',
+    'Transaction deleted successfully': 'Transaction deleted successfully',
     'Real-time Live Sync': 'Real-time Live Sync',
-    'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):': 'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):',
+    'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):':
+        'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):',
     'Manager': 'Manager',
     'Active Ledger': 'Active Ledger',
-    'Please enter Mobile Number, Email ID or Name': 'Please enter Mobile Number, Email ID or Name',
+    'Please enter Mobile Number, Email ID or Name':
+        'Please enter Mobile Number, Email ID or Name',
     'Invitation Created': 'Invitation Created',
     'Invitation successfully sent to': 'Invitation successfully sent to',
-    'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:': 'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:',
+    'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:':
+        'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:',
     'Share WhatsApp': 'Share WhatsApp',
     'Share Email': 'Share Email',
     'Edit Member': 'Edit Member',
@@ -360,7 +389,8 @@ class AppTranslations {
     'removed from group successfully': 'removed from group successfully',
     'Members updated for': 'Members updated for',
     'SpendHike Group Invitation': 'SpendHike Group Invitation',
-    'Join my project group on SpendHike!': 'Join my project group on SpendHike!',
+    'Join my project group on SpendHike!':
+        'Join my project group on SpendHike!',
     'PROJECT LEDGER': 'PROJECT LEDGER',
     'Equipment': 'Equipment',
 
@@ -390,7 +420,8 @@ class AppTranslations {
     'CATEGORY': 'CATEGORY',
     'Expenses': 'Expenses',
     'Exporting report as': 'Exporting report as',
-    'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.': 'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.',
+    'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.':
+        'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.',
 
     // New Transaction Screen
     'ENTER AMOUNT': 'ENTER AMOUNT',
@@ -415,11 +446,15 @@ class AppTranslations {
     'SAVE TRANSACTION': 'SAVE TRANSACTION',
     'Confirm Transaction': 'Confirm Transaction',
     'Transaction saved successfully!': 'Transaction saved successfully!',
-    'Maximum 5 bill attachments allowed.': 'Maximum 5 bill attachments allowed.',
-    'Uploading bill image to Cloudinary...': 'Uploading bill image to Cloudinary...',
+    'Maximum 5 bill attachments allowed.':
+        'Maximum 5 bill attachments allowed.',
+    'Uploading bill image to Cloudinary...':
+        'Uploading bill image to Cloudinary...',
     'Bill attached successfully!': 'Bill attached successfully!',
-    'Failed to upload bill to Cloudinary.': 'Failed to upload bill to Cloudinary.',
-    'Add details about the transaction...': 'Add details about the transaction...',
+    'Failed to upload bill to Cloudinary.':
+        'Failed to upload bill to Cloudinary.',
+    'Add details about the transaction...':
+        'Add details about the transaction...',
 
     // Notifications Sheet
     'Notifications & Invitations': 'Notifications & Invitations',
@@ -427,7 +462,8 @@ class AppTranslations {
     'Accept & Join': 'Accept & Join',
     'Group joined successfully!': 'Group joined successfully!',
     'No Pending Group Invitations': 'No Pending Group Invitations',
-    'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.': 'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.',
+    'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.':
+        'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.',
     'Invitation declined': 'Invitation declined',
     'Joined project group successfully!': 'Joined project group successfully!',
 
@@ -456,15 +492,21 @@ class AppTranslations {
     'Biometric unlock disabled': 'Biometric unlock disabled',
     'Unlock with Biometrics': 'Unlock with Biometrics',
     'Unlock with': 'Unlock with',
-    'Unlock with biometrics or enter passcode': 'Unlock with biometrics or enter passcode',
+    'Unlock with biometrics or enter passcode':
+        'Unlock with biometrics or enter passcode',
     'Enable Biometric Unlock?': 'Enable Biometric Unlock?',
-    'Unlock SpendHike faster using your fingerprint or Face ID.': 'Unlock SpendHike faster using your fingerprint or Face ID.',
-    'Authenticate to enable biometric unlock': 'Authenticate to enable biometric unlock',
-    'Authenticate to disable biometric unlock': 'Authenticate to disable biometric unlock',
+    'Unlock SpendHike faster using your fingerprint or Face ID.':
+        'Unlock SpendHike faster using your fingerprint or Face ID.',
+    'Authenticate to enable biometric unlock':
+        'Authenticate to enable biometric unlock',
+    'Authenticate to disable biometric unlock':
+        'Authenticate to disable biometric unlock',
     'Authenticate with': 'Authenticate with',
     'to unlock SpendHike': 'to unlock SpendHike',
-    'Biometric hardware is not available on this device': 'Biometric hardware is not available on this device',
-    'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.': 'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.',
+    'Biometric hardware is not available on this device':
+        'Biometric hardware is not available on this device',
+    'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.':
+        'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.',
     'No biometrics enrolled': 'No biometrics enrolled',
     'Not supported on this device': 'Not supported on this device',
     'Biometric Unlock Enabled': 'Biometric Unlock Enabled',
@@ -472,9 +514,12 @@ class AppTranslations {
     'Biometric authentication failed': 'Biometric authentication failed',
     'Biometric verification failed': 'Biometric verification failed',
     'Authenticating...': 'Authenticating...',
-    'Please log in with email or password first to enable biometric unlock.': 'Please log in with email or password first to enable biometric unlock.',
-    'Biometric unlock is disabled. Log in with your password to enable it in Settings.': 'Biometric unlock is disabled. Log in with your password to enable it in Settings.',
-    'Session expired. Please log in with your password.': 'Session expired. Please log in with your password.',
+    'Please log in with email or password first to enable biometric unlock.':
+        'Please log in with email or password first to enable biometric unlock.',
+    'Biometric unlock is disabled. Log in with your password to enable it in Settings.':
+        'Biometric unlock is disabled. Log in with your password to enable it in Settings.',
+    'Session expired. Please log in with your password.':
+        'Session expired. Please log in with your password.',
     'PIN Code Unlock': 'PIN Code Unlock',
     'PIN Unlock Active': 'PIN Unlock Active',
     'Set 4-digit PIN': 'Set 4-digit PIN',
@@ -509,17 +554,24 @@ class AppTranslations {
     'Use camera to take profile photo': 'Use camera to take profile photo',
     'Pick photo from phone gallery': 'Pick photo from phone gallery',
     'Uploading photo to Cloudinary...': 'Uploading photo to Cloudinary...',
-    'Profile photo updated successfully!': 'Profile photo updated successfully!',
-    'Failed to upload image to Cloudinary.': 'Failed to upload image to Cloudinary.',
+    'Profile photo updated successfully!':
+        'Profile photo updated successfully!',
+    'Failed to upload image to Cloudinary.':
+        'Failed to upload image to Cloudinary.',
     'Verified Account': 'Verified Account',
     'Personal Account': 'Personal Account',
 
     // Passcode Screens
-    'Please enter a complete 4-digit passcode': 'Please enter a complete 4-digit passcode',
-    'Please enter a complete 6-digit passcode': 'Please enter a complete 6-digit passcode',
-    'Re-enter your 4-digit passcode to confirm.': 'Re-enter your 4-digit passcode to confirm.',
-    'Re-enter your 6-digit passcode to confirm.': 'Re-enter your 6-digit passcode to confirm.',
-    'Failed to save passcode. Please try again.': 'Failed to save passcode. Please try again.',
+    'Please enter a complete 4-digit passcode':
+        'Please enter a complete 4-digit passcode',
+    'Please enter a complete 6-digit passcode':
+        'Please enter a complete 6-digit passcode',
+    'Re-enter your 4-digit passcode to confirm.':
+        'Re-enter your 4-digit passcode to confirm.',
+    'Re-enter your 6-digit passcode to confirm.':
+        'Re-enter your 6-digit passcode to confirm.',
+    'Failed to save passcode. Please try again.':
+        'Failed to save passcode. Please try again.',
     'e.g. INV-98A7B6': 'e.g. INV-98A7B6',
     'Invited by': 'Invited by',
     'as': 'as',
@@ -539,22 +591,28 @@ class AppTranslations {
     'Address': 'Address',
     'Address / City': 'Address / City',
     'Absent': 'Absent',
-    'Attendance already marked. Use Request Correction.': 'Attendance already marked. Use Request Correction.',
+    'Attendance already marked. Use Request Correction.':
+        'Attendance already marked. Use Request Correction.',
     'Admin Managed': 'Admin Managed',
-    'Are you sure you want to sign out from the Labour Panel?': 'Are you sure you want to sign out from the Labour Panel?',
+    'Are you sure you want to sign out from the Labour Panel?':
+        'Are you sure you want to sign out from the Labour Panel?',
     'Assigned Group': 'Assigned Group',
     'Assigned Project Group': 'Assigned Project Group',
     'Assigned Project Site': 'Assigned Project Site',
-    'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):': 'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):',
-    'Attendance, Earnings & Advances Summary': 'Attendance, Earnings & Advances Summary',
+    'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):':
+        'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):',
+    'Attendance, Earnings & Advances Summary':
+        'Attendance, Earnings & Advances Summary',
     'Attendance marked successfully!': 'Attendance marked successfully!',
-    'Cannot mark attendance for future dates.': 'Cannot mark attendance for future dates.',
+    'Cannot mark attendance for future dates.':
+        'Cannot mark attendance for future dates.',
     'Change Account Password': 'Change Account Password',
     'Change Date': 'Change Date',
     'Confirm Logout': 'Confirm Logout',
     'Correct Dihadi:': 'Correct Dihadi:',
     'Correction Pending Admin Approval': 'Correction Pending Admin Approval',
-    'Correction request sent to Group Admin.': 'Correction request sent to Group Admin.',
+    'Correction request sent to Group Admin.':
+        'Correction request sent to Group Admin.',
     'Correction?': 'Correction?',
     'Daily Wage Rate': 'Daily Wage Rate',
     'Days': 'Days',
@@ -564,12 +622,16 @@ class AppTranslations {
     'Failed to change password.': 'Failed to change password.',
     'Failed to mark attendance.': 'Failed to mark attendance.',
     'Incorrect current password.': 'Incorrect current password.',
-    'Current password and new password are required.': 'Current password and new password are required.',
+    'Current password and new password are required.':
+        'Current password and new password are required.',
     'Labour profile not found.': 'Labour profile not found.',
-    'New password and confirm password do not match.': 'New password and confirm password do not match.',
-    'New password must be at least 6 characters long.': 'New password must be at least 6 characters long.',
+    'New password and confirm password do not match.':
+        'New password and confirm password do not match.',
+    'New password must be at least 6 characters long.':
+        'New password must be at least 6 characters long.',
     'Password changed successfully.': 'Password changed successfully.',
-    'Failed to submit correction request.': 'Failed to submit correction request.',
+    'Failed to submit correction request.':
+        'Failed to submit correction request.',
     'Failed to update profile.': 'Failed to update profile.',
     'Full Day': 'Full Day',
     'Full Name': 'Full Name',
@@ -597,8 +659,10 @@ class AppTranslations {
     'Payment History Log': 'Payment History Log',
     'Pending Balance': 'Pending Balance',
     'Pending Payment': 'Pending Payment',
-    'Please enter current and new password.': 'Please enter current and new password.',
-    'Please provide a correction reason.': 'Please provide a correction reason.',
+    'Please enter current and new password.':
+        'Please enter current and new password.',
+    'Please provide a correction reason.':
+        'Please provide a correction reason.',
     'Present': 'Present',
     'Profile updated successfully.': 'Profile updated successfully.',
     'Reason for Correction *': 'Reason for Correction *',
@@ -619,13 +683,18 @@ class AppTranslations {
     'Wage': 'Wage',
     'Worker': 'Worker',
     'User not found.': 'User not found.',
-    'Your account is currently inactive. Contact your Group Admin.': 'Your account is currently inactive. Contact your Group Admin.',
+    'Your account is currently inactive. Contact your Group Admin.':
+        'Your account is currently inactive. Contact your Group Admin.',
     'Attendance ID is required.': 'Attendance ID is required.',
-    'Valid requested dihadi is required.': 'Valid requested dihadi is required.',
-    'Please provide a clear reason for the correction.': 'Please provide a clear reason for the correction.',
-    'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.': 'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.',
+    'Valid requested dihadi is required.':
+        'Valid requested dihadi is required.',
+    'Please provide a clear reason for the correction.':
+        'Please provide a clear reason for the correction.',
+    'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.':
+        'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.',
     'day': 'day',
-    'e.g. Marked half day by mistake, was full day': 'e.g. Marked half day by mistake, was full day',
+    'e.g. Marked half day by mistake, was full day':
+        'e.g. Marked half day by mistake, was full day',
     'e.g. Worked at Block B slab': 'e.g. Worked at Block B slab',
     '0.5 (Half Day)': '0.5 (Half Day)',
     '1.0 (Full Day)': '1.0 (Full Day)',
@@ -735,7 +804,8 @@ class AppTranslations {
     "Don't have an account? ": "खाता नहीं है? ",
     'Create an Account': 'नया खाता बनाएं',
     'Create your account': 'अपना खाता बनाएं',
-    'Join SpendHike to start managing your complex financial data with precision.': 'सटीक और सरल वित्तीय प्रबंधन के लिए स्पेंडहाइक से जुड़ें।',
+    'Join SpendHike to start managing your complex financial data with precision.':
+        'सटीक और सरल वित्तीय प्रबंधन के लिए स्पेंडहाइक से जुड़ें।',
     'OR CONTINUE WITH': 'या इसके साथ जारी रखें',
     'Fingerprint': 'फिंगरप्रिंट',
     'Face ID': 'फेस आईडी',
@@ -747,7 +817,8 @@ class AppTranslations {
     '6-DIGIT VERIFICATION OTP': '6 अंकों का सत्यापन ओटीपी',
     'YOUR NAME (FOR NEW ACCOUNT)': 'आपका नाम (नए खाते के लिए)',
     'OTP sent successfully!': 'ओटीपी सफलतापूर्वक भेजा गया!',
-    'Enter your registered email address. We will send you a link to reset your password.': 'अपना पंजीकृत ईमेल दर्ज करें। हम पासवर्ड रीसेट लिंक भेजेंगे।',
+    'Enter your registered email address. We will send you a link to reset your password.':
+        'अपना पंजीकृत ईमेल दर्ज करें। हम पासवर्ड रीसेट लिंक भेजेंगे।',
     'Sending reset link...': 'रीसेट लिंक भेजा जा रहा है...',
     'Reset email sent!': 'रीसेट ईमेल भेज दिया गया है!',
     'Failed to send reset email': 'रीसेट ईमेल भेजने में विफल',
@@ -755,14 +826,21 @@ class AppTranslations {
     'Please enter a valid email address': 'कृपया वैध ईमेल पता दर्ज करें',
     'Please enter your password': 'कृपया अपना पासवर्ड दर्ज करें',
     'Please enter your mobile number': 'कृपया अपना मोबाइल नंबर दर्ज करें',
-    'Please enter a valid 10-digit mobile number': 'कृपया वैध 10 अंकों का मोबाइल नंबर दर्ज करें',
-    'Name must be at least 2 characters long': 'नाम कम से कम 2 अक्षरों का होना चाहिए',
-    'Password must be at least 6 characters long': 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए',
-    'You must agree to the Terms & Conditions and Privacy Policy.': 'आपको नियम और शर्तों तथा गोपनीयता नीति से सहमत होना होगा।',
-    'Account created successfully! Welcome to SpendHike.': 'खाता सफलतापूर्वक बनाया गया! स्पेंडहाइक में आपका स्वागत है।',
-    'Login failed. Please check your credentials.': 'लॉगिन विफल। कृपया अपने विवरण की जांच करें।',
+    'Please enter a valid 10-digit mobile number':
+        'कृपया वैध 10 अंकों का मोबाइल नंबर दर्ज करें',
+    'Name must be at least 2 characters long':
+        'नाम कम से कम 2 अक्षरों का होना चाहिए',
+    'Password must be at least 6 characters long':
+        'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए',
+    'You must agree to the Terms & Conditions and Privacy Policy.':
+        'आपको नियम और शर्तों तथा गोपनीयता नीति से सहमत होना होगा।',
+    'Account created successfully! Welcome to SpendHike.':
+        'खाता सफलतापूर्वक बनाया गया! स्पेंडहाइक में आपका स्वागत है।',
+    'Login failed. Please check your credentials.':
+        'लॉगिन विफल। कृपया अपने विवरण की जांच करें।',
     'Real-time Financial Control': 'रीयल-टाइम वित्तीय नियंत्रण',
-    'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.': 'साइट खर्चों को ट्रैक करें, डिजिटल लेजर प्रबंधित करें और वित्तीय रिपोर्ट प्राप्त करें।',
+    'Track site expenses, manage digital ledgers, and automate financial reports seamlessly.':
+        'साइट खर्चों को ट्रैक करें, डिजिटल लेजर प्रबंधित करें और वित्तीय रिपोर्ट प्राप्त करें।',
     'Enter the 6-digit code': '6 अंकों का कोड दर्ज करें',
     'Invalid OTP code.': 'अमान्य ओटीपी कोड।',
     'Failed to send OTP.': 'ओटीपी भेजने में विफल।',
@@ -771,32 +849,40 @@ class AppTranslations {
 
     // Passcode Screens
     'Create Passcode': 'पासकोड बनाएं',
-    'Set a secure passcode to protect your SpendHike account and transaction ledgers.': 'अपने स्पेंडहाइक खाते और लेजर को सुरक्षित रखने के लिए पासकोड सेट करें।',
+    'Set a secure passcode to protect your SpendHike account and transaction ledgers.':
+        'अपने स्पेंडहाइक खाते और लेजर को सुरक्षित रखने के लिए पासकोड सेट करें।',
     '4 Digits': '4 अंक',
     '6 Digits': '6 अंक',
     'Confirm Passcode': 'पासकोड की पुष्टि करें',
-    'Re-enter your passcode to confirm.': 'पुष्टि करने के लिए अपना पासकोड पुनः दर्ज करें।',
+    'Re-enter your passcode to confirm.':
+        'पुष्टि करने के लिए अपना पासकोड पुनः दर्ज करें।',
     'Confirm & Finish': 'पुष्टि करें और समाप्त करें',
     'Passcode set successfully!': 'पासकोड सफलतापूर्वक सेट किया गया!',
     'Passcode updated successfully!': 'पासकोड सफलतापूर्वक अपडेट किया गया!',
-    'Passcodes do not match. Please try again.': 'पासकोड मेल नहीं खाते। कृपया पुनः प्रयास करें।',
+    'Passcodes do not match. Please try again.':
+        'पासकोड मेल नहीं खाते। कृपया पुनः प्रयास करें।',
     'App Locked': 'ऐप लॉक है',
     'Welcome Back': 'वापसी पर स्वागत है',
-    'Enter your passcode to unlock SpendHike': 'स्पेंडहाइक अनलॉक करने के लिए पासकोड दर्ज करें',
-    'Incorrect passcode. Please try again.': 'गलत पासकोड। कृपया पुनः प्रयास करें।',
+    'Enter your passcode to unlock SpendHike':
+        'स्पेंडहाइक अनलॉक करने के लिए पासकोड दर्ज करें',
+    'Incorrect passcode. Please try again.':
+        'गलत पासकोड। कृपया पुनः प्रयास करें।',
     'Forgot Passcode?': 'पासकोड भूल गए?',
     'Log Out': 'लॉग आउट',
     'Reset Passcode': 'पासकोड रीसेट करें',
-    'For your security, please enter your account password to verify your identity before setting a new passcode.': 'सुरक्षा के लिए, नया पासकोड सेट करने से पहले अपना खाता पासवर्ड दर्ज करें।',
+    'For your security, please enter your account password to verify your identity before setting a new passcode.':
+        'सुरक्षा के लिए, नया पासकोड सेट करने से पहले अपना खाता पासवर्ड दर्ज करें।',
     'Account Password': 'खाता पासवर्ड',
     'Enter your password': 'अपना पासवर्ड दर्ज करें',
     'Verify Password': 'पासवर्ड सत्यापित करें',
     'Password is required': 'पासवर्ड आवश्यक है',
-    'Incorrect password. Please try again.': 'गलत पासवर्ड। कृपया पुनः प्रयास करें।',
+    'Incorrect password. Please try again.':
+        'गलत पासवर्ड। कृपया पुनः प्रयास करें।',
     'New Passcode': 'नया पासकोड',
     'Passcode Settings': 'पासकोड सेटिंग्स',
     'Enter Passcode': 'पासकोड दर्ज करें',
-    'Select length and enter your passcode.': 'लंबाई चुनें और अपना पासकोड दर्ज करें।',
+    'Select length and enter your passcode.':
+        'लंबाई चुनें और अपना पासकोड दर्ज करें।',
     'Save Passcode': 'पासकोड सहेजें',
     'Failed to update passcode': 'पासकोड अपडेट करने में विफल',
 
@@ -876,7 +962,8 @@ class AppTranslations {
     'Attendance saved successfully!': 'हाजिरी सफलतापूर्वक सहेजी गई!',
     'Failed to save attendance': 'हाजिरी सहेजने में विफल',
     'Please select a site.': 'कृपया साइट चुनें।',
-    'No active labourers assigned to this site.': 'इस साइट पर कोई सक्रिय मजदूर नहीं है।',
+    'No active labourers assigned to this site.':
+        'इस साइट पर कोई सक्रिय मजदूर नहीं है।',
     'No labourers found.': 'कोई मजदूर नहीं मिला।',
     'Payments & Advances Log': 'भुगतान व पेशगी लॉग',
     'Record Payment / Advance': 'भुगतान / पेशगी दर्ज करें',
@@ -929,7 +1016,8 @@ class AppTranslations {
     'Failed to record payment': 'भुगतान दर्ज करने में विफल',
     'Site kharcha saved successfully!': 'साइट खर्चा सफलतापूर्वक सहेजा गया!',
     'Failed to save site kharcha': 'साइट खर्चा सहेजने में विफल',
-    'No monthly report data available.': 'कोई मासिक रिपोर्ट डेटा उपलब्ध नहीं है।',
+    'No monthly report data available.':
+        'कोई मासिक रिपोर्ट डेटा उपलब्ध नहीं है।',
     'No site report data available.': 'कोई साइट रिपोर्ट डेटा उपलब्ध नहीं है।',
 
     // Labour Detail Screen
@@ -969,32 +1057,46 @@ class AppTranslations {
     'Viewer': 'दर्शक',
     'Send Invitation': 'निमंत्रण भेजें',
     'Confirm & Save': 'पुष्टि करें और सहेजें',
-    'Search groups, projects or ledgers...': 'ग्रुप, प्रोजेक्ट या लेजर खोजें...',
+    'Search groups, projects or ledgers...':
+        'ग्रुप, प्रोजेक्ट या लेजर खोजें...',
     'No Project Groups Found': 'कोई प्रोजेक्ट ग्रुप नहीं मिला',
-    'Create your first group ledger to track site expenses.': 'साइट खर्चों को ट्रैक करने के लिए अपना पहला ग्रुप लेजर बनाएं।',
+    'Create your first group ledger to track site expenses.':
+        'साइट खर्चों को ट्रैक करने के लिए अपना पहला ग्रुप लेजर बनाएं।',
     'Create First Group': 'पहला ग्रुप बनाएं',
     'REMAINING BALANCE': 'शेष राशि (REMAINING BALANCE)',
     'Remaining Balance': 'शेष राशि',
     'Add Registered Member': 'पंजीकृत सदस्य जोड़ें',
     'Mobile No, Email ID or Name...': 'मोबाइल नंबर, ईमेल या नाम...',
     'Invitation Code': 'निमंत्रण कोड',
-    'Successfully joined project group!': 'प्रोजेक्ट ग्रुप में सफलतापूर्वक शामिल हुए!',
+    'Successfully joined project group!':
+        'प्रोजेक्ट ग्रुप में सफलतापूर्वक शामिल हुए!',
     'TOTAL TRANSACTIONS': 'कुल लेन-देन (TRANSACTIONS)',
     'Total Transactions': 'कुल लेन-देन',
-    'Transaction History (Tap to Edit)': 'लेन-देन इतिहास (संपादित करने हेतु टैप करें)',
-    'No transactions found for this filter.': 'इस फिल्टर के लिए कोई लेन-देन नहीं मिला।',
+    'Transaction History (Tap to Edit)':
+        'लेन-देन इतिहास (संपादित करने हेतु टैप करें)',
+    'No transactions found for this filter.':
+        'इस फिल्टर के लिए कोई लेन-देन नहीं मिला।',
     'Edit Transaction (Author)': 'लेन-देन संपादित करें',
+    'Delete transaction?': 'लेन-देन हटाएं?',
+    'This transaction will be permanently deleted.':
+        'यह लेन-देन स्थायी रूप से हटा दिया जाएगा।',
+    'Failed to delete transaction': 'लेन-देन हटाने में विफल',
+    'Failed to update transaction': 'लेन-देन अपडेट करने में विफल',
     'Amount (₹)': 'राशि (₹)',
     'Save Changes': 'बदलाव सहेजें',
     'Transaction updated': 'लेन-देन अपडेट किया गया',
+    'Transaction deleted successfully': 'लेन-देन सफलतापूर्वक हटाया गया',
     'Real-time Live Sync': 'रीयल-टाइम लाइव सिंक',
-    'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):': 'प्रोजेक्ट एडमिन द्वारा साझा किया गया निमंत्रण कोड दर्ज करें:',
+    'Enter the Invitation Code shared by your project admin (e.g. INV-A1B2C3):':
+        'प्रोजेक्ट एडमिन द्वारा साझा किया गया निमंत्रण कोड दर्ज करें:',
     'Manager': 'प्रबंधक',
     'Active Ledger': 'सक्रिय खाता',
-    'Please enter Mobile Number, Email ID or Name': 'कृपया मोबाइल नंबर, ईमेल आईडी या नाम दर्ज करें',
+    'Please enter Mobile Number, Email ID or Name':
+        'कृपया मोबाइल नंबर, ईमेल आईडी या नाम दर्ज करें',
     'Invitation Created': 'आमंत्रण तैयार किया गया',
     'Invitation successfully sent to': 'आमंत्रण सफलतापूर्वक भेजा गया:',
-    'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:': 'यदि उपयोगकर्ता पहले से SpendHike पर है, तो उनके खाते में सूचना भेज दी गई है। यदि नहीं, तो इस लिंक को व्हाट्सएप या ईमेल द्वारा साझा करें:',
+    'If the user is already on SpendHike, a notification has been sent to their account. If not, share this link via WhatsApp or Email:':
+        'यदि उपयोगकर्ता पहले से SpendHike पर है, तो उनके खाते में सूचना भेज दी गई है। यदि नहीं, तो इस लिंक को व्हाट्सएप या ईमेल द्वारा साझा करें:',
     'Share WhatsApp': 'व्हाट्सएप पर साझा करें',
     'Share Email': 'ईमेल पर साझा करें',
     'Edit Member': 'सदस्य संपादित करें',
@@ -1002,7 +1104,8 @@ class AppTranslations {
     'removed from group successfully': 'को समूह से सफलतापूर्वक हटा दिया गया',
     'Members updated for': 'के सदस्य अपडेट किए गए',
     'SpendHike Group Invitation': 'SpendHike समूह आमंत्रण',
-    'Join my project group on SpendHike!': 'SpendHike पर मेरे प्रोजेक्ट समूह से जुड़ें!',
+    'Join my project group on SpendHike!':
+        'SpendHike पर मेरे प्रोजेक्ट समूह से जुड़ें!',
     'PROJECT LEDGER': 'प्रोजेक्ट खाता',
     'Equipment': 'उपकरण',
 
@@ -1032,7 +1135,8 @@ class AppTranslations {
     'CATEGORY': 'श्रेणी',
     'Expenses': 'खर्च',
     'Exporting report as': 'रिपोर्ट निर्यात की जा रही है:',
-    'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.': 'वर्तमान रुझानों के आधार पर, परिचालन दक्षता के कारण Q4 के लिए आपकी अनुमानित आय में 15.2% की वृद्धि होने की उम्मीद है।',
+    'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.':
+        'वर्तमान रुझानों के आधार पर, परिचालन दक्षता के कारण Q4 के लिए आपकी अनुमानित आय में 15.2% की वृद्धि होने की उम्मीद है।',
 
     // New Transaction Screen
     'ENTER AMOUNT': 'राशि दर्ज करें',
@@ -1057,11 +1161,13 @@ class AppTranslations {
     'SAVE TRANSACTION': 'लेन-देन सहेजें',
     'Confirm Transaction': 'लेन-देन की पुष्टि करें',
     'Transaction saved successfully!': 'लेन-देन सफलतापूर्वक सहेजा गया!',
-    'Maximum 5 bill attachments allowed.': 'अधिकतम 5 बिल संलग्न करने की अनुमति है।',
+    'Maximum 5 bill attachments allowed.':
+        'अधिकतम 5 बिल संलग्न करने की अनुमति है।',
     'Uploading bill image to Cloudinary...': 'क्लाउड पर बिल अपलोड हो रहा है...',
     'Bill attached successfully!': 'बिल सफलतापूर्वक संलग्न किया गया!',
     'Failed to upload bill to Cloudinary.': 'बिल अपलोड करने में विफल।',
-    'Add details about the transaction...': 'लेन-देन के बारे में विवरण लिखें...',
+    'Add details about the transaction...':
+        'लेन-देन के बारे में विवरण लिखें...',
 
     // Notifications Sheet
     'Notifications & Invitations': 'सूचनाएं और निमंत्रण',
@@ -1069,7 +1175,8 @@ class AppTranslations {
     'Accept & Join': 'स्वीकार करें और जुड़ें',
     'Group joined successfully!': 'ग्रुप में सफलतापूर्वक शामिल हुए!',
     'No Pending Group Invitations': 'कोई लंबित ग्रुप निमंत्रण नहीं है',
-    'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.': 'जब कोई प्रोजेक्ट एडमिन आपको आमंत्रित करेगा, तो निमंत्रण यहां दिखाई देगा।',
+    'When a project admin invites you by Email or WhatsApp, your invitation will appear here to Accept.':
+        'जब कोई प्रोजेक्ट एडमिन आपको आमंत्रित करेगा, तो निमंत्रण यहां दिखाई देगा।',
     'Invitation declined': 'निमंत्रण अस्वीकार किया गया',
     'Joined project group successfully!': 'प्रोजेक्ट ग्रुप में शामिल हो गए!',
 
@@ -1089,7 +1196,8 @@ class AppTranslations {
     'Passcode Enabled': 'पासकोड सक्रिय है',
     'Configure Passcode': 'पासकोड कॉन्फ़िगर करें',
     'Change Passcode': 'पासकोड बदलें',
-    'Update your 4 or 6-digit passcode': 'अपना 4 या 6 अंकों का पासकोड अपडेट करें',
+    'Update your 4 or 6-digit passcode':
+        'अपना 4 या 6 अंकों का पासकोड अपडेट करें',
     'Biometric Unlock': 'बायोमेट्रिक अनलॉक',
     'Fingerprint Unlock': 'फिंगरप्रिंट अनलॉक',
     'Face ID Unlock': 'फेस आईडी अनलॉक',
@@ -1098,15 +1206,21 @@ class AppTranslations {
     'Biometric unlock disabled': 'बायोमेट्रिक अनलॉक बंद किया गया',
     'Unlock with Biometrics': 'बायोमेट्रिक्स से अनलॉक करें',
     'Unlock with': 'के साथ अनलॉक करें',
-    'Unlock with biometrics or enter passcode': 'बायोमेट्रिक्स से अनलॉक करें या पासकोड दर्ज करें',
+    'Unlock with biometrics or enter passcode':
+        'बायोमेट्रिक्स से अनलॉक करें या पासकोड दर्ज करें',
     'Enable Biometric Unlock?': 'बायोमेट्रिक अनलॉक सक्षम करें?',
-    'Unlock SpendHike faster using your fingerprint or Face ID.': 'फिंगरप्रिंट या फेस आईडी का उपयोग करके स्पेंडहाइक को तेजी से अनलॉक करें।',
-    'Authenticate to enable biometric unlock': 'बायोमेट्रिक अनलॉक सक्षम करने के लिए प्रमाणित करें',
-    'Authenticate to disable biometric unlock': 'बायोमेट्रिक अनलॉक अक्षम करने के लिए प्रमाणित करें',
+    'Unlock SpendHike faster using your fingerprint or Face ID.':
+        'फिंगरप्रिंट या फेस आईडी का उपयोग करके स्पेंडहाइक को तेजी से अनलॉक करें।',
+    'Authenticate to enable biometric unlock':
+        'बायोमेट्रिक अनलॉक सक्षम करने के लिए प्रमाणित करें',
+    'Authenticate to disable biometric unlock':
+        'बायोमेट्रिक अनलॉक अक्षम करने के लिए प्रमाणित करें',
     'Authenticate with': 'के साथ प्रमाणित करें',
     'to unlock SpendHike': 'स्पेंडहाइक को अनलॉक करने के लिए',
-    'Biometric hardware is not available on this device': 'इस डिवाइस पर बायोमेट्रिक हार्डवेयर उपलब्ध नहीं है',
-    'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.': 'कोई बायोमेट्रिक नामांकित नहीं है। कृपया डिवाइस सेटिंग्स में फिंगरप्रिंट या फेस आईडी सेट करें।',
+    'Biometric hardware is not available on this device':
+        'इस डिवाइस पर बायोमेट्रिक हार्डवेयर उपलब्ध नहीं है',
+    'No biometrics enrolled. Please set up fingerprint or face recognition in device settings.':
+        'कोई बायोमेट्रिक नामांकित नहीं है। कृपया डिवाइस सेटिंग्स में फिंगरप्रिंट या फेस आईडी सेट करें।',
     'No biometrics enrolled': 'कोई बायोमेट्रिक नामांकित नहीं',
     'Not supported on this device': 'इस डिवाइस पर समर्थित नहीं',
     'Biometric Unlock Enabled': 'बायोमेट्रिक अनलॉक सक्रिय',
@@ -1114,9 +1228,12 @@ class AppTranslations {
     'Biometric authentication failed': 'बायोमेट्रिक प्रमाणीकरण विफल रहा',
     'Biometric verification failed': 'बायोमेट्रिक सत्यापन विफल रहा',
     'Authenticating...': 'प्रमाणीकरण हो रहा है...',
-    'Please log in with email or password first to enable biometric unlock.': 'बायोमेट्रिक अनलॉक सक्षम करने के लिए कृपया पहले ईमेल या पासवर्ड से लॉग इन करें।',
-    'Biometric unlock is disabled. Log in with your password to enable it in Settings.': 'बायोमेट्रिक अनलॉक अक्षम है। सेटिंग्स में इसे सक्षम करने के लिए पासवर्ड से लॉग इन करें।',
-    'Session expired. Please log in with your password.': 'सत्र समाप्त हो गया है। कृपया अपने पासवर्ड से लॉग इन करें।',
+    'Please log in with email or password first to enable biometric unlock.':
+        'बायोमेट्रिक अनलॉक सक्षम करने के लिए कृपया पहले ईमेल या पासवर्ड से लॉग इन करें।',
+    'Biometric unlock is disabled. Log in with your password to enable it in Settings.':
+        'बायोमेट्रिक अनलॉक अक्षम है। सेटिंग्स में इसे सक्षम करने के लिए पासवर्ड से लॉग इन करें।',
+    'Session expired. Please log in with your password.':
+        'सत्र समाप्त हो गया है। कृपया अपने पासवर्ड से लॉग इन करें।',
     'PIN Code Unlock': 'पिन कोड अनलॉक',
     'PIN Unlock Active': 'पिन अनलॉक सक्रिय है',
     'Set 4-digit PIN': '4 अंकों का पिन सेट करें',
@@ -1144,24 +1261,32 @@ class AppTranslations {
     'Email Address': 'ईमेल पता',
     'Updated successfully!': 'सफलतापूर्वक अपडेट किया गया!',
     'Failed to update': 'अपडेट करने में विफल',
-    'Are you sure you want to log out?': 'क्या आप सचमुच लॉग आउट करना चाहते हैं?',
+    'Are you sure you want to log out?':
+        'क्या आप सचमुच लॉग आउट करना चाहते हैं?',
     'Change Profile Photo': 'प्रोफ़ाइल फोटो बदलें',
     'Take Photo from Camera': 'कैमरे से फोटो लें',
     'Choose from Gallery': 'गैलरी से चुनें',
-    'Use camera to take profile photo': 'प्रोफ़ाइल फोटो खींचने के लिए कैमरे का उपयोग करें',
+    'Use camera to take profile photo':
+        'प्रोफ़ाइल फोटो खींचने के लिए कैमरे का उपयोग करें',
     'Pick photo from phone gallery': 'गैलरी से फोटो चुनें',
     'Uploading photo to Cloudinary...': 'फोटो अपलोड हो रही है...',
-    'Profile photo updated successfully!': 'प्रोफ़ाइल फोटो सफलतापूर्वक अपडेट की गई!',
+    'Profile photo updated successfully!':
+        'प्रोफ़ाइल फोटो सफलतापूर्वक अपडेट की गई!',
     'Failed to upload image to Cloudinary.': 'फोटो अपलोड करने में विफल।',
     'Verified Account': 'सत्यापित खाता',
     'Personal Account': 'व्यक्तिगत खाता',
 
     // Passcode Screens
-    'Please enter a complete 4-digit passcode': 'कृपया 4 अंकों का पूरा पासकोड दर्ज करें',
-    'Please enter a complete 6-digit passcode': 'कृपया 6 अंकों का पूरा पासकोड दर्ज करें',
-    'Re-enter your 4-digit passcode to confirm.': 'पुष्टि करने के लिए अपना 4-अंकीय पासकोड पुनः दर्ज करें।',
-    'Re-enter your 6-digit passcode to confirm.': 'पुष्टि करने के लिए अपना 6-अंकीय पासकोड पुनः दर्ज करें।',
-    'Failed to save passcode. Please try again.': 'पासकोड सहेजने में विफल। कृपया पुनः प्रयास करें।',
+    'Please enter a complete 4-digit passcode':
+        'कृपया 4 अंकों का पूरा पासकोड दर्ज करें',
+    'Please enter a complete 6-digit passcode':
+        'कृपया 6 अंकों का पूरा पासकोड दर्ज करें',
+    'Re-enter your 4-digit passcode to confirm.':
+        'पुष्टि करने के लिए अपना 4-अंकीय पासकोड पुनः दर्ज करें।',
+    'Re-enter your 6-digit passcode to confirm.':
+        'पुष्टि करने के लिए अपना 6-अंकीय पासकोड पुनः दर्ज करें।',
+    'Failed to save passcode. Please try again.':
+        'पासकोड सहेजने में विफल। कृपया पुनः प्रयास करें।',
     'e.g. INV-98A7B6': 'उदा. INV-98A7B6',
     'Invited by': 'द्वारा आमंत्रित',
     'as': 'के रूप में',
@@ -1181,22 +1306,28 @@ class AppTranslations {
     'Address': 'पता',
     'Address / City': 'पता / शहर',
     'Absent': 'अनुपस्थित',
-    'Attendance already marked. Use Request Correction.': 'हाजिरी पहले से दर्ज है। सुधार का अनुरोध करें।',
+    'Attendance already marked. Use Request Correction.':
+        'हाजिरी पहले से दर्ज है। सुधार का अनुरोध करें।',
     'Admin Managed': 'एडमिन द्वारा प्रबंधित',
-    'Are you sure you want to sign out from the Labour Panel?': 'क्या आप वाकई लेबर पैनल से साइन आउट करना चाहते हैं?',
+    'Are you sure you want to sign out from the Labour Panel?':
+        'क्या आप वाकई लेबर पैनल से साइन आउट करना चाहते हैं?',
     'Assigned Group': 'आवंटित समूह',
     'Assigned Project Group': 'आवंटित परियोजना समूह',
     'Assigned Project Site': 'आवंटित परियोजना साइट',
-    'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):': 'उपस्थिति दिहाड़ी (0, 0.5, 1, 1.5 या 2 चुनें):',
-    'Attendance, Earnings & Advances Summary': 'उपस्थिति, कमाई और अग्रिम का सारांश',
+    'Attendance Dihadi (Select 0, 0.5, 1, 1.5, or 2):':
+        'उपस्थिति दिहाड़ी (0, 0.5, 1, 1.5 या 2 चुनें):',
+    'Attendance, Earnings & Advances Summary':
+        'उपस्थिति, कमाई और अग्रिम का सारांश',
     'Attendance marked successfully!': 'हाजिरी सफलतापूर्वक दर्ज की गई!',
-    'Cannot mark attendance for future dates.': 'भविष्य की तारीखों के लिए हाजिरी दर्ज नहीं कर सकते।',
+    'Cannot mark attendance for future dates.':
+        'भविष्य की तारीखों के लिए हाजिरी दर्ज नहीं कर सकते।',
     'Change Account Password': 'खाते का पासवर्ड बदलें',
     'Change Date': 'तारीख बदलें',
     'Confirm Logout': 'लॉगआउट की पुष्टि करें',
     'Correct Dihadi:': 'सही दिहाड़ी:',
     'Correction Pending Admin Approval': 'सुधार एडमिन की मंज़ूरी के लिए लंबित',
-    'Correction request sent to Group Admin.': 'सुधार का अनुरोध ग्रुप एडमिन को भेज दिया गया है।',
+    'Correction request sent to Group Admin.':
+        'सुधार का अनुरोध ग्रुप एडमिन को भेज दिया गया है।',
     'Correction?': 'सुधार करें?',
     'Daily Wage Rate': 'दैनिक मजदूरी दर',
     'Days': 'दिन',
@@ -1206,10 +1337,13 @@ class AppTranslations {
     'Failed to change password.': 'पासवर्ड बदलने में विफल।',
     'Failed to mark attendance.': 'हाजिरी दर्ज नहीं हो सकी।',
     'Incorrect current password.': 'वर्तमान पासवर्ड गलत है।',
-    'Current password and new password are required.': 'वर्तमान और नया पासवर्ड दर्ज करना आवश्यक है।',
+    'Current password and new password are required.':
+        'वर्तमान और नया पासवर्ड दर्ज करना आवश्यक है।',
     'Labour profile not found.': 'लेबर प्रोफ़ाइल नहीं मिली।',
-    'New password and confirm password do not match.': 'नया पासवर्ड और पुष्टि वाला पासवर्ड मेल नहीं खाते।',
-    'New password must be at least 6 characters long.': 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+    'New password and confirm password do not match.':
+        'नया पासवर्ड और पुष्टि वाला पासवर्ड मेल नहीं खाते।',
+    'New password must be at least 6 characters long.':
+        'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
     'Password changed successfully.': 'पासवर्ड सफलतापूर्वक बदला गया।',
     'Failed to submit correction request.': 'सुधार का अनुरोध भेजने में विफल।',
     'Failed to update profile.': 'प्रोफ़ाइल अपडेट नहीं हो सकी।',
@@ -1228,7 +1362,8 @@ class AppTranslations {
     'No Labour Profile Found': 'लेबर प्रोफ़ाइल नहीं मिली',
     'No attendance recorded yet.': 'अभी तक कोई हाजिरी दर्ज नहीं हुई है।',
     'No monthly history available yet.': 'अभी तक मासिक इतिहास उपलब्ध नहीं है।',
-    'No payment records logged yet.': 'अभी तक कोई भुगतान दर्ज नहीं किया गया है।',
+    'No payment records logged yet.':
+        'अभी तक कोई भुगतान दर्ज नहीं किया गया है।',
     'None': 'कोई नहीं',
     'Not Marked': 'दर्ज नहीं',
     'Not provided': 'उपलब्ध नहीं',
@@ -1239,7 +1374,8 @@ class AppTranslations {
     'Payment History Log': 'भुगतान का इतिहास',
     'Pending Balance': 'बाकी बकाया',
     'Pending Payment': 'लंबित भुगतान',
-    'Please enter current and new password.': 'कृपया वर्तमान और नया पासवर्ड दर्ज करें।',
+    'Please enter current and new password.':
+        'कृपया वर्तमान और नया पासवर्ड दर्ज करें।',
     'Please provide a correction reason.': 'कृपया सुधार का कारण बताएं।',
     'Present': 'उपस्थित',
     'Profile updated successfully.': 'प्रोफ़ाइल सफलतापूर्वक अपडेट हुई।',
@@ -1261,13 +1397,17 @@ class AppTranslations {
     'Wage': 'मजदूरी',
     'Worker': 'श्रमिक',
     'User not found.': 'उपयोगकर्ता नहीं मिला।',
-    'Your account is currently inactive. Contact your Group Admin.': 'आपका खाता अभी निष्क्रिय है। अपने ग्रुप एडमिन से संपर्क करें।',
+    'Your account is currently inactive. Contact your Group Admin.':
+        'आपका खाता अभी निष्क्रिय है। अपने ग्रुप एडमिन से संपर्क करें।',
     'Attendance ID is required.': 'उपस्थिति आईडी आवश्यक है।',
     'Valid requested dihadi is required.': 'सही अनुरोधित दिहाड़ी दर्ज करें।',
-    'Please provide a clear reason for the correction.': 'कृपया सुधार का स्पष्ट कारण बताएं।',
-    'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.': 'आपका खाता किसी समूह में पंजीकृत नहीं है। अपने ग्रुप एडमिन या ठेकेदार से मोबाइल नंबर या ईमेल द्वारा पंजीकरण के लिए कहें।',
+    'Please provide a clear reason for the correction.':
+        'कृपया सुधार का स्पष्ट कारण बताएं।',
+    'Your account is not registered under any group. Please ask your Group Admin or Contractor to register you with your mobile number or email.':
+        'आपका खाता किसी समूह में पंजीकृत नहीं है। अपने ग्रुप एडमिन या ठेकेदार से मोबाइल नंबर या ईमेल द्वारा पंजीकरण के लिए कहें।',
     'day': 'दिन',
-    'e.g. Marked half day by mistake, was full day': 'उदाहरण: गलती से आधा दिन दर्ज हुआ, जबकि पूरा दिन काम किया था',
+    'e.g. Marked half day by mistake, was full day':
+        'उदाहरण: गलती से आधा दिन दर्ज हुआ, जबकि पूरा दिन काम किया था',
     'e.g. Worked at Block B slab': 'उदाहरण: ब्लॉक B की छत पर काम किया',
     '0.5 (Half Day)': '0.5 (आधा दिन)',
     '1.0 (Full Day)': '1.0 (पूरा दिन)',

@@ -423,7 +423,7 @@ class ApiService {
           )
           .timeout(_timeoutDuration);
 
-      final data = _parseJsonResponse(response);
+      final data = jsonDecode(response.body);
       return {
         'success': response.statusCode == 200 && data['success'] == true,
         'message': data['message'] ?? 'Passcode configured',
@@ -518,7 +518,7 @@ class ApiService {
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = _parseJsonResponse(response);
         if (data['dashboard'] != null) {
           return DashboardModel.fromJson(data['dashboard']);
         }
@@ -949,6 +949,7 @@ class ApiService {
     required String type,
     required String category,
     required String amount,
+    required DateTime transactionDate,
     required String paymentMethod,
     required String notes,
   }) async {
@@ -966,19 +967,56 @@ class ApiService {
               'category': category.toUpperCase(),
               'amount': double.tryParse(amount) ?? 0.0,
               'description': notes,
+              'transactionDate': transactionDate.toIso8601String(),
               'paymentMethod': paymentMethod,
             }),
           )
           .timeout(_timeoutDuration);
 
       final data = jsonDecode(response.body);
+      final success =
+          response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['success'] == true;
+      if (success) {
+        DataSyncNotifier.instance.notifyDataChanged();
+      }
       return {
-        'success': data['success'] == true,
+        'success': success,
         'message': data['message'] ?? 'Transaction updated successfully',
       };
     } catch (e) {
       debugPrint('API Error in updateTransaction: $e');
       return {'success': false, 'message': 'Failed to update transaction'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> deleteTransaction({
+    required String transactionId,
+  }) async {
+    try {
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/transactions/$transactionId'),
+            headers: _headers,
+          )
+          .timeout(_timeoutDuration);
+
+      final data = _parseJsonResponse(response);
+      final success =
+          response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['success'] == true;
+      if (success) {
+        DataSyncNotifier.instance.notifyDataChanged();
+      }
+      return {
+        'success': success,
+        'message': data['message'] ?? 'Transaction deleted successfully',
+      };
+    } catch (e) {
+      debugPrint('API Error in deleteTransaction: $e');
+      return {'success': false, 'message': 'Failed to delete transaction: $e'};
     }
   }
 
