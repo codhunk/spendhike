@@ -21,7 +21,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     DataSyncNotifier.instance.addListener(_refresh);
-    _refresh();
+    _loadDashboard(forceRefresh: false);
   }
 
   @override
@@ -31,14 +31,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _refresh() {
+    _loadDashboard(forceRefresh: true);
+  }
+
+  void _loadDashboard({required bool forceRefresh}) {
     if (mounted) {
       setState(() {
-        _dashboardFuture = ApiService.getDashboard();
+        _dashboardFuture = ApiService.getDashboard(
+          forceRefresh: forceRefresh,
+        );
       });
     }
   }
 
   String _tr(String text) => AppSettings.instance.tr(text);
+
+  Widget _buildDashboardErrorNotice(BuildContext context) {
+    final colors = AppTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _tr('Could not refresh dashboard data. Showing saved data.'),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13),
+              ),
+            ),
+            TextButton(onPressed: _refresh, child: Text(_tr('Retry'))),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,28 +84,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return FutureBuilder<DashboardModel>(
           future: _dashboardFuture,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            final data = snapshot.data ?? ApiService.cachedDashboard;
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                data == null) {
               return const Center(
                 child: CircularProgressIndicator(color: Color(0xFF0453CD)),
               );
             }
 
-            final data =
-                snapshot.data ??
-                DashboardModel(
-                  totalBalance: '₹0.00',
-                  income: '+₹0.00',
-                  debit: '-₹0.00',
-                  credit: '-₹0.00',
-                  weeklyTrend: '0.0%',
-                  pendingTasks: 0,
-                  activeSites: [],
-                  recentActivities: [],
-                );
+            if (data == null) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_tr('Dashboard data could not be loaded.')),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(_tr('Retry')),
+                    ),
+                  ],
+                ),
+              );
+            }
 
             return RefreshIndicator(
               color: const Color(0xFF0453CD),
-              onRefresh: () async => _refresh(),
+              onRefresh: () async {
+                final future = ApiService.getDashboard(forceRefresh: true);
+                setState(() => _dashboardFuture = future);
+                try {
+                  await future;
+                } catch (_) {
+                  // The FutureBuilder displays the error while retaining cached data.
+                }
+              },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
@@ -88,6 +134,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (snapshot.hasError)
+                          _buildDashboardErrorNotice(context),
                         _buildHeroCard(context, data),
                         SizedBox(height: isCompact ? 20 : 28),
                         _buildQuickWidgets(context, data),

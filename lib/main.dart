@@ -14,6 +14,7 @@ import 'services/app_settings.dart';
 import 'config/app_theme.dart';
 import 'services/passcode_service.dart';
 import 'services/biometric_service.dart';
+import 'services/data_sync_notifier.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -101,6 +102,13 @@ class _AppLifecycleLockObserverState extends State<AppLifecycleLockObserver>
       final shouldLock = await PasscodeService.shouldLockOnResume();
       if (shouldLock && ApiService.authToken != null && ApiService.authToken!.isNotEmpty) {
         navigatorKey.currentState?.pushNamedAndRemoveUntil('/lock-passcode', (route) => false);
+      } else if (ApiService.isLoggedIn) {
+        try {
+          await ApiService.restoreSession(fetchDashboard: false);
+          DataSyncNotifier.instance.notifyDataChanged();
+        } catch (_) {
+          debugPrint('[AppLifecycle] Could not restore the server session on resume.');
+        }
       }
     }
   }

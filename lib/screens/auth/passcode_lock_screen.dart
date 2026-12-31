@@ -23,6 +23,8 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen> {
   final TextEditingController _pinController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _isLoading = false;
+  bool _isRestoringSession = false;
+  bool _localUnlockVerified = false;
   String? _errorMessage;
   String _userName = '';
   bool _biometricEnabled = false;
@@ -83,10 +85,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen> {
     });
 
     if (result.success) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const MainNavigation()),
-      );
+      await _restoreBackendSession();
     } else if (!result.isCancelled) {
       if (result.errorMessage != null && result.errorMessage!.isNotEmpty) {
         setState(() {
@@ -119,14 +118,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen> {
     if (!mounted) return;
 
     if (isValid) {
-      if (ApiService.currentUser?.role == 'Labour') {
-        Navigator.pushNamedAndRemoveUntil(context, '/labour-panel', (route) => false);
-      } else {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const MainNavigation()),
-        );
-      }
+      await _restoreBackendSession();
     } else {
       setState(() {
         _isLoading = false;
@@ -134,6 +126,51 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen> {
       });
       _pinController.clear();
       _focusNode.requestFocus();
+    }
+  }
+
+  Future<void> _restoreBackendSession() async {
+    if (_isRestoringSession) return;
+    setState(() {
+      _isLoading = true;
+      _isRestoringSession = true;
+      _localUnlockVerified = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final restored = await ApiService.restoreSession();
+      if (!restored) {
+        throw StateError('No saved backend session is available.');
+      }
+      if (!mounted) return;
+      if (ApiService.currentUser?.role == 'Labour') {
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/labour-panel',
+          (route) => false,
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const MainNavigation()),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = _tr(
+            'Unable to restore your account. Check your connection and try again.',
+          );
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isRestoringSession = false;
+        });
+      }
     }
   }
 
@@ -450,6 +487,13 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen> {
                                 ),
                               ),
                             ),
+                            if (_localUnlockVerified) ...[
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: _isLoading ? null : _restoreBackendSession,
+                                child: Text(_tr('Retry')),
+                              ),
+                            ],
                           ],
                         ),
                       ],

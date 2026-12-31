@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -63,11 +64,17 @@ class ApiService {
   // ─── AUTH TOKEN & USER SESSION ─────────────────────────────────────────────
   static String? _authToken;
   static UserModel? _currentUser;
+  static Future<bool>? _refreshFuture;
+  static DashboardModel? _dashboardCache;
+  static DateTime? _dashboardCacheAt;
 
   static String? get authToken => _authToken;
   static UserModel? get currentUser => _currentUser;
+  static DashboardModel? get cachedDashboard => _dashboardCache;
   static bool get isLoggedIn =>
-      _currentUser != null || (_authToken != null && _authToken!.isNotEmpty);
+      _currentUser != null ||
+      (_authToken != null && _authToken!.isNotEmpty) ||
+      (SessionManager.refreshToken?.isNotEmpty == true);
 
   static void setAuthToken(String? token) {
     _authToken = token;
@@ -75,7 +82,7 @@ class ApiService {
 
   static Future<bool> initSession() async {
     final hasSession = await SessionManager.init();
-    if (hasSession && SessionManager.token != null) {
+    if (hasSession) {
       _authToken = SessionManager.token;
       if (SessionManager.userData != null) {
         _currentUser = UserModel.fromJson(SessionManager.userData!);
@@ -85,12 +92,218 @@ class ApiService {
     return false;
   }
 
+  static Future<bool> restoreSession({bool fetchDashboard = true}) async {
+    if (!isLoggedIn && !await initSession()) return false;
+    if ((_authToken ?? SessionManager.token) == null) {
+      if (!await _refreshAccessToken()) return false;
+    }
+    await getProfile();
+    if (fetchDashboard) {
+      await getDashboard(forceRefresh: true);
+    }
+    return true;
+  }
+
+  static Future<void> _saveAuthResponse(Map<String, dynamic> data) async {
+    final token = data['accessToken'] ?? data['token'];
+    if (token is! String || token.isEmpty) {
+      throw const FormatException(
+        'Authentication response did not include an access token.',
+      );
+    }
+    final refreshToken = data['refreshToken'];
+    final userData = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : null;
+    await SessionManager.saveSession(
+      token,
+      userData,
+      refreshToken: refreshToken is String ? refreshToken : null,
+    );
+    _authToken = token;
+    _currentUser = userData == null ? null : UserModel.fromJson(userData);
+  }
+
   static Future<void> logout() async {
+    final refreshToken = SessionManager.refreshToken;
+    final accessToken = _authToken ?? SessionManager.token;
+    if (refreshToken != null || accessToken != null) {
+      try {
+        final logoutUri = Uri.parse('$baseUrl/auth/logout');
+        _requireSecureTransport(logoutUri);
+        await http
+            .post(
+              logoutUri,
+              headers: {
+                'Content-Type': 'application/json',
+                if (accessToken != null)
+                  'Authorization': 'Bearer $accessToken',
+              },
+              body: jsonEncode({
+                if (refreshToken != null) 'refreshToken': refreshToken,
+                if (accessToken != null) 'accessToken': accessToken,
+              }),
+            )
+            .timeout(_timeoutDuration);
+      } catch (_) {
+        debugPrint(
+          '[ApiService] Server logout could not be reached; local credentials will still be cleared.',
+        );
+      }
+    }
     _authToken = null;
     _currentUser = null;
+    _dashboardCache = null;
+    _dashboardCacheAt = null;
     await SessionManager.clearSession();
     await PasscodeService.clearPasscode();
     await BiometricService.clearBiometricPreference();
+  }
+
+  static bool _isPublicAuthRequest(Uri uri) {
+    const publicEndpoints = [
+      '/auth/login',
+      '/auth/signup',
+      '/auth/send-otp',
+      '/auth/verify-otp',
+      '/auth/labour/login',
+      '/auth/labour/otp-login',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+      '/auth/test-email',
+      '/auth/refresh',
+      '/auth/logout',
+    ];
+    return publicEndpoints.any(uri.path.endsWith);
+  }
+
+  static void _requireSecureTransport(Uri uri) {
+    const localHosts = {'localhost', '127.0.0.1', '10.0.2.2', '::1'};
+    if (uri.scheme != 'https' && !localHosts.contains(uri.host.toLowerCase())) {
+      throw ArgumentError('Authentication requests require HTTPS.');
+    }
+  }
+
+  static Future<http.Response> _sendOnce(
+    String method,
+    Uri uri,
+    Map<String, String>? headers,
+    Object? body,
+  ) async {
+    final request = http.Request(method, uri);
+    if (headers != null) request.headers.addAll(headers);
+    request.headers.putIfAbsent('Content-Type', () => 'application/json');
+    if (_isPublicAuthRequest(uri)) {
+      request.headers.remove('Authorization');
+    } else {
+      final token = _authToken ?? SessionManager.token;
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+    }
+    if (body is List<int>) {
+      request.bodyBytes = body;
+    } else if (body != null) {
+      request.body = body.toString();
+    }
+
+    final client = http.Client();
+    try {
+      final streamed = await client.send(request);
+      return await http.Response.fromStream(streamed).timeout(_timeoutDuration);
+    } finally {
+      client.close();
+    }
+  }
+
+  static Future<http.Response> _request(
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+  }) async {
+    _requireSecureTransport(uri);
+    final hasSessionToken =
+        (_authToken ?? SessionManager.token)?.isNotEmpty == true;
+    final isAuthenticatedRequest =
+        hasSessionToken && !_isPublicAuthRequest(uri);
+    final response = await _sendOnce(method, uri, headers, body);
+    if (response.statusCode != 401 || !isAuthenticatedRequest) return response;
+
+    if (!await _refreshAccessToken()) return response;
+    return _sendOnce(method, uri, headers, body);
+  }
+
+  static Future<bool> _refreshAccessToken() {
+    final activeRefresh = _refreshFuture;
+    if (activeRefresh != null) return activeRefresh;
+
+    final refresh = _performTokenRefresh();
+    _refreshFuture = refresh;
+    return refresh.whenComplete(() {
+      if (identical(_refreshFuture, refresh)) _refreshFuture = null;
+    });
+  }
+
+  static Future<bool> _performTokenRefresh() async {
+    final refreshToken = SessionManager.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      await _invalidateSession();
+      return false;
+    }
+
+    final refreshUri = Uri.parse('$baseUrl/auth/refresh');
+    _requireSecureTransport(refreshUri);
+    final response = await http
+        .post(
+          refreshUri,
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({'refreshToken': refreshToken}),
+        )
+        .timeout(_timeoutDuration);
+
+    if (response.statusCode == 401) {
+      await _invalidateSession();
+      return false;
+    }
+    if (response.statusCode != 200) {
+      throw http.ClientException(
+        'Token refresh failed with HTTP ${response.statusCode}.',
+      );
+    }
+
+    final data = jsonDecode(response.body);
+    final accessToken =
+        data is Map ? data['accessToken'] ?? data['token'] : null;
+    final rotatedRefreshToken = data is Map ? data['refreshToken'] : null;
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        rotatedRefreshToken is! String ||
+        rotatedRefreshToken.isEmpty) {
+      throw const FormatException('Token refresh response is incomplete.');
+    }
+
+    await SessionManager.saveSession(
+      accessToken,
+      SessionManager.userData,
+      refreshToken: rotatedRefreshToken,
+    );
+    _authToken = accessToken;
+    return true;
+  }
+
+  static Future<void> _invalidateSession() async {
+    _authToken = null;
+    _currentUser = null;
+    _dashboardCache = null;
+    _dashboardCacheAt = null;
+    await SessionManager.clearSession();
+    await PasscodeService.clearPasscode();
+    await BiometricService.clearBiometricPreference();
+    navigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/login',
+      (route) => false,
+    );
   }
 
   static Map<String, String> get _headers {
@@ -107,8 +320,7 @@ class ApiService {
     if (query.trim().isEmpty) return [];
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .get(
+      final response = await _request('GET',
             Uri.parse(
               '$activeUrl/auth/users/search?query=${Uri.encodeComponent(query.trim())}',
             ),
@@ -133,8 +345,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
 
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/send-otp'),
             headers: _headers,
             body: jsonEncode({'mobile': cleanMobile}),
@@ -174,8 +385,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
 
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/verify-otp'),
             headers: _headers,
             body: jsonEncode({
@@ -188,11 +398,7 @@ class ApiService {
 
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
-        _authToken = data['token'];
-        if (data['user'] != null) {
-          _currentUser = UserModel.fromJson(data['user']);
-        }
-        await SessionManager.saveSession(_authToken!, data['user']);
+        await _saveAuthResponse(Map<String, dynamic>.from(data));
         return {
           'success': true,
           'message': data['message'] ?? 'OTP Verified successfully',
@@ -223,8 +429,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
 
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/login'),
             headers: _headers,
             body: jsonEncode({'email': cleanEmail, 'password': cleanPassword}),
@@ -233,11 +438,7 @@ class ApiService {
 
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
-        _authToken = data['token'];
-        if (data['user'] != null) {
-          _currentUser = UserModel.fromJson(data['user']);
-        }
-        await SessionManager.saveSession(_authToken!, data['user']);
+        await _saveAuthResponse(Map<String, dynamic>.from(data));
         return {
           'success': true,
           'message': data['message'] ?? 'Login successful',
@@ -273,8 +474,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
 
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/signup'),
             headers: _headers,
             body: jsonEncode({
@@ -289,13 +489,7 @@ class ApiService {
       final data = jsonDecode(response.body);
       if ((response.statusCode == 201 || response.statusCode == 200) &&
           data['success'] == true) {
-        _authToken = data['token'];
-        if (data['user'] != null) {
-          _currentUser = UserModel.fromJson(data['user']);
-        }
-        if (_authToken != null) {
-          await SessionManager.saveSession(_authToken!, data['user']);
-        }
+        await _saveAuthResponse(Map<String, dynamic>.from(data));
         return {
           'success': true,
           'message': data['message'] ?? 'Account created successfully',
@@ -324,8 +518,7 @@ class ApiService {
   ]) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/forgot-password'),
             headers: _headers,
             body: jsonEncode({
@@ -351,9 +544,6 @@ class ApiService {
   }
 
   static Map<String, dynamic> _parseJsonResponse(http.Response response) {
-    if (response.statusCode == 401) {
-      _handleTokenExpired();
-    }
     try {
       if (response.body.isNotEmpty) {
         final decoded = jsonDecode(response.body);
@@ -399,24 +589,10 @@ class ApiService {
     return {'success': false, 'message': fallbackMsg};
   }
 
-  static void _handleTokenExpired() async {
-    if (_authToken != null) {
-      debugPrint(
-        '[ApiService] 401 Unauthorized / Token Expired detected. Redirecting to login.',
-      );
-      await logout();
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
-    }
-  }
-
   static Future<Map<String, dynamic>> setPasscode(String passcode) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/passcode/set'),
             headers: _headers,
             body: jsonEncode({'passcode': passcode}),
@@ -437,8 +613,7 @@ class ApiService {
   static Future<Map<String, dynamic>> verifyPasscode(String passcode) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/passcode/verify'),
             headers: _headers,
             body: jsonEncode({'passcode': passcode}),
@@ -462,8 +637,7 @@ class ApiService {
   ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/passcode/change'),
             headers: _headers,
             body: jsonEncode({
@@ -489,8 +663,7 @@ class ApiService {
   ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/passcode/verify-password'),
             headers: _headers,
             body: jsonEncode({'password': password}),
@@ -510,33 +683,35 @@ class ApiService {
 
   // ─── DASHBOARD API ─────────────────────────────────────────────────────────
 
-  static Future<DashboardModel> getDashboard() async {
-    final activeUrl = await getActiveBaseUrl();
-    try {
-      final response = await http
-          .get(Uri.parse('$activeUrl/reports/dashboard'), headers: _headers)
-          .timeout(_timeoutDuration);
-
-      if (response.statusCode == 200) {
-        final data = _parseJsonResponse(response);
-        if (data['dashboard'] != null) {
-          return DashboardModel.fromJson(data['dashboard']);
-        }
-      }
-    } catch (e) {
-      debugPrint('API Error in getDashboard: $e');
+  static Future<DashboardModel> getDashboard({bool forceRefresh = false}) async {
+    final cacheAge = _dashboardCacheAt == null
+        ? null
+        : DateTime.now().difference(_dashboardCacheAt!);
+    if (!forceRefresh &&
+        _dashboardCache != null &&
+        cacheAge != null &&
+        cacheAge < const Duration(seconds: 30)) {
+      return _dashboardCache!;
     }
 
-    return DashboardModel(
-      totalBalance: '₹0.00',
-      income: '+₹0.00',
-      debit: '-₹0.00',
-      credit: '-₹0.00',
-      weeklyTrend: '0.0%',
-      pendingTasks: 0,
-      activeSites: [],
-      recentActivities: [],
+    final activeUrl = await getActiveBaseUrl();
+    final response = await _request('GET',
+      Uri.parse('$activeUrl/reports/dashboard'),
+      headers: _headers,
+    ).timeout(_timeoutDuration);
+    final data = _parseJsonResponse(response);
+    if (response.statusCode != 200 || data['dashboard'] is! Map) {
+      throw http.ClientException(
+        data['message']?.toString() ??
+            'Dashboard request failed (HTTP ${response.statusCode}).',
+      );
+    }
+    final dashboard = DashboardModel.fromJson(
+      Map<String, dynamic>.from(data['dashboard'] as Map),
     );
+    _dashboardCache = dashboard;
+    _dashboardCacheAt = DateTime.now();
+    return dashboard;
   }
 
   // ─── GROUPS APIs ───────────────────────────────────────────────────────────
@@ -548,8 +723,7 @@ class ApiService {
         '$activeUrl/groups',
       ).replace(queryParameters: {'searchQuery': searchQuery});
 
-      final response = await http
-          .get(uri, headers: _headers)
+      final response = await _request('GET', uri, headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -565,8 +739,7 @@ class ApiService {
 
   static Future<GroupModel?> createGroup(String title) async {
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$baseUrl/groups'),
             headers: _headers,
             body: jsonEncode({
@@ -598,8 +771,7 @@ class ApiService {
     String role,
   ) async {
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$baseUrl/groups/$groupId/members'),
             headers: _headers,
             body: jsonEncode({'email': emailOrName.trim(), 'role': role}),
@@ -627,8 +799,7 @@ class ApiService {
   ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .delete(
+      final response = await _request('DELETE',
             Uri.parse(
               '$activeUrl/groups/$groupId/members/${Uri.encodeComponent(memberIdOrEmail)}',
             ),
@@ -660,8 +831,7 @@ class ApiService {
     String role,
   ) async {
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$baseUrl/invitations'),
             headers: _headers,
             body: jsonEncode({
@@ -686,8 +856,7 @@ class ApiService {
 
   static Future<List<InvitationModel>> getInvitations() async {
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/invitations'), headers: _headers)
+      final response = await _request('GET', Uri.parse('$baseUrl/invitations'), headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -719,8 +888,7 @@ class ApiService {
 
     try {
       final activeUrl = await getActiveBaseUrl();
-      http.Response response = await http
-          .post(
+      http.Response response = await _request('POST',
             Uri.parse('$activeUrl/invitations/accept'),
             headers: _headers,
             body: jsonEncode({
@@ -732,8 +900,7 @@ class ApiService {
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 404) {
-        response = await http
-            .post(
+        response = await _request('POST',
               Uri.parse(
                 '$activeUrl/invitations/${Uri.encodeComponent(cleanCode)}/accept',
               ),
@@ -780,8 +947,7 @@ class ApiService {
     String invitationId,
   ) async {
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$baseUrl/invitations/$invitationId/reject'),
             headers: _headers,
           )
@@ -808,8 +974,7 @@ class ApiService {
   static Future<ReportModel> getReports() async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .get(Uri.parse('$activeUrl/reports'), headers: _headers)
+      final response = await _request('GET', Uri.parse('$activeUrl/reports'), headers: _headers)
           .timeout(_timeoutDuration);
 
       if (response.statusCode == 200) {
@@ -837,8 +1002,7 @@ class ApiService {
     final activeUrl = await getActiveBaseUrl();
     try {
       final endpoint = format.toLowerCase() == 'pdf' ? 'pdf' : 'excel';
-      final response = await http
-          .get(
+      final response = await _request('GET',
             Uri.parse('$activeUrl/reports/export/$endpoint'),
             headers: _headers,
           )
@@ -864,8 +1028,7 @@ class ApiService {
           if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
         },
       );
-      final response = await http
-          .get(uri, headers: _headers)
+      final response = await _request('GET', uri, headers: _headers)
           .timeout(_timeoutDuration);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -908,8 +1071,7 @@ class ApiService {
                 ? 'MATERIAL'
                 : (category.toUpperCase().contains('FUEL') ? 'FUEL' : 'OTHER'));
 
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$baseUrl/transactions'),
             headers: _headers,
             body: jsonEncode({
@@ -958,8 +1120,7 @@ class ApiService {
           ? 'RECEIVED'
           : (type.toUpperCase() == 'CREDIT' ? 'CREDIT' : 'DEBIT');
 
-      final response = await http
-          .put(
+      final response = await _request('PUT',
             Uri.parse('$baseUrl/transactions/$transactionId'),
             headers: _headers,
             body: jsonEncode({
@@ -995,8 +1156,7 @@ class ApiService {
     required String transactionId,
   }) async {
     try {
-      final response = await http
-          .delete(
+      final response = await _request('DELETE',
             Uri.parse('$baseUrl/transactions/$transactionId'),
             headers: _headers,
           )
@@ -1024,48 +1184,35 @@ class ApiService {
 
   static Future<UserModel> getProfile() async {
     final activeUrl = await getActiveBaseUrl();
-    try {
-      final response = await http
-          .get(Uri.parse('$activeUrl/auth/me'), headers: _headers)
-          .timeout(_timeoutDuration);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['user'] != null) {
-          final user = UserModel.fromJson(data['user']);
-          _currentUser = user;
-          return user;
-        }
-      }
-    } catch (e) {
-      debugPrint('API Error in getProfile: $e');
+    final response = await _request('GET',
+      Uri.parse('$activeUrl/auth/me'),
+      headers: _headers,
+    ).timeout(_timeoutDuration);
+    final data = _parseJsonResponse(response);
+    if (response.statusCode != 200 || data['user'] is! Map) {
+      throw http.ClientException(
+        data['message']?.toString() ??
+            'Profile request failed (HTTP ${response.statusCode}).',
+      );
     }
 
-    return _currentUser ??
-        UserModel(
-          id: '',
-          name: 'New User',
-          email: '',
-          mobile: '',
-          company: 'Personal Account',
-          gst: '',
-          address: '',
-          plan: 'Free Tier',
-          verified: false,
-          currency: 'INR (₹)',
-          language: 'English (IN)',
-          biometricEnabled: false,
-          pinEnabled: false,
-          darkMode: false,
-          lastSync: 'Sync Inactive',
-        );
+    final user = UserModel.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+    _currentUser = user;
+    final token = _authToken ?? SessionManager.token;
+    if (token != null) {
+      await SessionManager.saveSession(
+        token,
+        user.toJson(),
+        refreshToken: SessionManager.refreshToken,
+      );
+    }
+    return user;
   }
 
   static Future<bool> updateProfile(Map<String, dynamic> updates) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .put(
+      final response = await _request('PUT',
             Uri.parse('$activeUrl/auth/profile'),
             headers: _headers,
             body: jsonEncode(updates),
@@ -1092,8 +1239,7 @@ class ApiService {
   ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/auth/change-password'),
             headers: _headers,
             body: jsonEncode({
@@ -1137,8 +1283,7 @@ class ApiService {
         if (search != null && search.isNotEmpty) queryParams['search'] = search;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
@@ -1155,8 +1300,7 @@ class ApiService {
   static Future<Map<String, dynamic>?> getLabourById(String id) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .get(Uri.parse('$activeUrl/labours/$id'), headers: _headers)
+      final response = await _request('GET', Uri.parse('$activeUrl/labours/$id'), headers: _headers)
           .timeout(_timeoutDuration);
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['labour'] != null) {
@@ -1181,8 +1325,7 @@ class ApiService {
 
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1229,8 +1372,7 @@ class ApiService {
   ) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .put(
+      final response = await _request('PUT',
             Uri.parse('$activeUrl/labours/$id'),
             headers: _headers,
             body: jsonEncode(payload),
@@ -1259,8 +1401,7 @@ class ApiService {
   static Future<Map<String, dynamic>> deleteLabour(String id) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .delete(Uri.parse('$activeUrl/labours/$id'), headers: _headers)
+      final response = await _request('DELETE', Uri.parse('$activeUrl/labours/$id'), headers: _headers)
           .timeout(_timeoutDuration);
       final data = _parseJsonResponse(response);
       if (response.statusCode == 200 && data['success'] == true) {
@@ -1287,8 +1428,7 @@ class ApiService {
   }) async {
     final activeUrl = await getActiveBaseUrl();
     try {
-      final response = await http
-          .post(
+      final response = await _request('POST',
             Uri.parse('$activeUrl/labours/attendance'),
             headers: _headers,
             body: jsonEncode({
@@ -1333,8 +1473,7 @@ class ApiService {
           queryParams['labourId'] = labourId;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
@@ -1354,8 +1493,7 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/payments');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1385,8 +1523,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['payments'] is List) {
@@ -1403,8 +1540,7 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/$id/ledger');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -1423,8 +1559,7 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labour-expenses');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1467,8 +1602,7 @@ class ApiService {
           queryParams['endDate'] = endDate;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
 
         final data = _parseJsonResponse(response);
@@ -1486,8 +1620,7 @@ class ApiService {
     final candidateEndpoints = _buildCandidateEndpoints('/labours/dashboard');
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['dashboard'] != null) {
@@ -1518,8 +1651,7 @@ class ApiService {
       final uri = Uri.parse(
         '$activeUrl/labours/monthly-report',
       ).replace(queryParameters: queryParams);
-      final response = await http
-          .get(uri, headers: _headers)
+      final response = await _request('GET', uri, headers: _headers)
           .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
@@ -1549,8 +1681,7 @@ class ApiService {
       final uri = Uri.parse(
         '$activeUrl/labours/site-report',
       ).replace(queryParameters: queryParams);
-      final response = await http
-          .get(uri, headers: _headers)
+      final response = await _request('GET', uri, headers: _headers)
           .timeout(_timeoutDuration);
 
       final data = _parseJsonResponse(response);
@@ -1576,8 +1707,7 @@ class ApiService {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -1598,8 +1728,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1636,8 +1765,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1682,8 +1810,7 @@ class ApiService {
         if (year != null) queryParams['year'] = year.toString();
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['records'] is List) {
@@ -1704,8 +1831,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1745,8 +1871,7 @@ class ApiService {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['expenses'] is List) {
@@ -1765,8 +1890,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -1791,8 +1915,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1834,8 +1957,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .put(
+        final response = await _request('PUT',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1873,8 +1995,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
@@ -1914,8 +2035,7 @@ class ApiService {
         final queryParams = <String, String>{};
         if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['corrections'] is List) {
@@ -1945,8 +2065,7 @@ class ApiService {
         if (newDihadi != null) payload['newDihadi'] = newDihadi;
         if (adminNotes != null) payload['adminNotes'] = adminNotes;
 
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode(payload),
@@ -1989,8 +2108,7 @@ class ApiService {
 
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
@@ -2002,11 +2120,7 @@ class ApiService {
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
-          _authToken = data['token'];
-          if (data['user'] != null) {
-            _currentUser = UserModel.fromJson(data['user']);
-          }
-          await SessionManager.saveSession(_authToken!, data['user']);
+          await _saveAuthResponse(data);
           return {
             'success': true,
             'message': data['message'] ?? 'Labour login successful',
@@ -2044,8 +2158,7 @@ class ApiService {
 
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({'mobile': cleanMobile, 'otp': cleanOtp}),
@@ -2054,11 +2167,7 @@ class ApiService {
 
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
-          _authToken = data['token'];
-          if (data['user'] != null) {
-            _currentUser = UserModel.fromJson(data['user']);
-          }
-          await SessionManager.saveSession(_authToken!, data['user']);
+          await _saveAuthResponse(data);
           return {
             'success': true,
             'message': data['message'] ?? 'Labour OTP login successful',
@@ -2093,8 +2202,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -2117,8 +2225,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
@@ -2162,8 +2269,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
@@ -2218,8 +2324,7 @@ class ApiService {
         if (status != null && status.isNotEmpty) queryParams['status'] = status;
 
         final uri = Uri.parse(endpoint).replace(queryParameters: queryParams);
-        final response = await http
-            .get(uri, headers: _headers)
+        final response = await _request('GET', uri, headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -2246,8 +2351,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .get(Uri.parse(endpoint), headers: _headers)
+        final response = await _request('GET', Uri.parse(endpoint), headers: _headers)
             .timeout(_timeoutDuration);
         final data = _parseJsonResponse(response);
         if (response.statusCode == 200 && data['success'] == true) {
@@ -2280,8 +2384,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .put(
+        final response = await _request('PUT',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
@@ -2323,8 +2426,7 @@ class ApiService {
     );
     for (final endpoint in candidateEndpoints) {
       try {
-        final response = await http
-            .post(
+        final response = await _request('POST',
               Uri.parse(endpoint),
               headers: _headers,
               body: jsonEncode({
