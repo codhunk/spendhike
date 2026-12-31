@@ -103,7 +103,15 @@ class LocalStorageService {
   // ─── REPORTS OPERATIONS ───────────────────────────────────────────────────
 
   static Future<ReportModel> getReports() async {
-    return ReportModel.fromJson(_localReportsJson);
+    return ReportModel(
+      totalIncome: '₹0.00',
+      totalExpenses: '₹0.00',
+      incomeTrend: '0.0%',
+      expenseTrend: '0.0%',
+      categories: [],
+      transactionBreakdown: [],
+      forecast: {},
+    );
   }
 
   // ─── TRANSACTIONS OPERATIONS ──────────────────────────────────────────────
@@ -251,24 +259,4 @@ class LocalStorageService {
     ),
   ];
 
-  static final Map<String, dynamic> _localReportsJson = {
-    'totalIncome': '₹1,42,500.00',
-    'totalExpenses': '₹89,420.50',
-    'incomeTrend': '+12.5% from last month',
-    'expenseTrend': '-4.2% from last month',
-    'categories': [
-      {'label': 'Labour', 'amount': 40239, 'color': 0xFF0453CD},
-      {'label': 'Material', 'amount': 22355, 'color': 0xFF4C8EF7},
-      {'label': 'Fuel', 'amount': 26826, 'color': 0xFFADC6FF},
-    ],
-    'transactionBreakdown': [
-      {'category': 'Labour Costs', 'icon': 'engineering', 'current': '₹40,239.00', 'previous': '₹38,100.00', 'variance': '+5.6%'},
-      {'category': 'Raw Materials', 'icon': 'inventory_2', 'current': '₹22,355.20', 'previous': '₹24,500.00', 'variance': '-8.7%'},
-      {'category': 'Fuel & Logistics', 'icon': 'local_gas_station', 'current': '₹26,826.30', 'previous': '₹25,200.00', 'variance': '+6.4%'},
-    ],
-    'forecast': {
-      'title': 'Automated Forecasts',
-      'description': 'Based on current trends, your projected income for Q4 is expected to rise by 15.2% due to operational efficiency.'
-    }
-  };
 }

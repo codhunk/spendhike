@@ -1,0 +1,57 @@
+{
+  "runId": "RUN-20261231-01",
+  "scope": "loopback API; disposable local MongoDB; synthetic users",
+  "commit": "unknown",
+  "results": [
+    {
+      "id": "AUTH-03",
+      "status": "Pass",
+      "detail": "GET /transactions -> 401 TOKEN_MISSING"
+    },
+    {
+      "id": "AUTH-04",
+      "status": "Pass",
+      "detail": "GET /transactions -> 401 TOKEN_INVALID_OR_EXPIRED"
+    },
+    {
+      "id": "AUTH-02",
+      "status": "Fail",
+      "detail": "account existence is disclosed by the error message\n+ actual - expected\n\n+ 'Incorrect password. Please try again.'\n- 'No account found with this email address. Please check your email or sign up.'\n"
+    },
+    {
+      "id": "API-01",
+      "status": "Pass",
+      "detail": "POST -> 201; stored amount 125.5"
+    },
+    {
+      "id": "TXN-05",
+      "status": "Pass",
+      "detail": "POST malformed amount -> 400; count 1 -> 1"
+    },
+    {
+      "id": "API-05",
+      "status": "Fail",
+      "detail": "expected 400/404, got 500"
+    },
+    {
+      "id": "SEC-01",
+      "status": "Fail",
+      "detail": "expected 403/404, got 200"
+    },
+    {
+      "id": "DB-02",
+      "status": "Fail",
+      "detail": "B group transaction count changed 0 -> 1\n\n1 !== 0\n"
+    },
+    {
+      "id": "SEC-08",
+      "status": "Fail",
+      "detail": "A saw 911.5 in expenses\n\n911.5 !== 125.5\n"
+    },
+    {
+      "id": "DB-03",
+      "status": "Pass",
+      "detail": "Two local group balances reconciled"
+    }
+  ]
+}

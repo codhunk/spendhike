@@ -8,7 +8,9 @@ import '../../services/data_sync_notifier.dart';
 import '../../config/app_theme.dart';
 
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  const ReportsScreen({super.key, this.reportLoader});
+
+  final Future<ReportModel> Function()? reportLoader;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -40,7 +42,7 @@ class _ReportsScreenState extends State<ReportsScreen>
   void _refresh() {
     if (mounted) {
       setState(() {
-        _reportsFuture = ApiService.getReports();
+        _reportsFuture = widget.reportLoader?.call() ?? ApiService.getReports();
       });
     }
   }
@@ -115,6 +117,29 @@ class _ReportsScreenState extends State<ReportsScreen>
     final colors = AppTheme.of(context);
     final isDesktop = ResponsiveUtils.isTabletOrWide(context);
     final isCompact = ResponsiveUtils.isCompact(context);
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _tr('FINANCIAL ANALYSIS'),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.primary,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _tr('Financial Analytics & Reports'),
+          style: TextStyle(
+            fontSize: isCompact ? 22 : (isDesktop ? 30 : 26),
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
+        ),
+      ],
+    );
 
     return Flex(
       direction: isDesktop ? Axis.horizontal : Axis.vertical,
@@ -123,29 +148,7 @@ class _ReportsScreenState extends State<ReportsScreen>
           : CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _tr('FINANCIAL ANALYSIS'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colors.primary,
-                letterSpacing: 1.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _tr('Financial Analytics & Reports'),
-              style: TextStyle(
-                fontSize: isCompact ? 22 : (isDesktop ? 30 : 26),
-                fontWeight: FontWeight.bold,
-                color: colors.textPrimary,
-              ),
-            ),
-          ],
-        ),
+        if (isDesktop) Flexible(child: title) else title,
         if (!isDesktop) const SizedBox(height: 16),
         Wrap(
           spacing: 12,
@@ -612,30 +615,17 @@ class _ReportsScreenState extends State<ReportsScreen>
       const Color(0xFF14B8A6), // Teal
     ];
 
-    final categories = report.categories.isNotEmpty
-        ? List.generate(report.categories.length, (i) {
-            final c = report.categories[i];
-            final label = c['category'] ?? c['label'] ?? 'General Expense';
-            final val = (c['total'] is num
-                ? (c['total'] as num).toDouble()
-                : (c['amount'] is num ? (c['amount'] as num).toDouble() : 0.0));
-            final color = categoryColors[i % categoryColors.length];
-            return _ChartSegment(label, val, color);
-          })
-        : [
-            const _ChartSegment('Labour Costs', 40239.00, Color(0xFF0453CD)),
-            const _ChartSegment('Raw Materials', 22355.20, Color(0xFF10B981)),
-            const _ChartSegment(
-              'Fuel & Logistics',
-              26826.30,
-              Color(0xFFF59E0B),
-            ),
-            const _ChartSegment(
-              'Equipment Maintenance',
-              12400.00,
-              Color(0xFF8B5CF6),
-            ),
-          ];
+    final categories = List.generate(report.categories.length, (i) {
+      final c = report.categories[i];
+      final label = _categoryLabel(
+        (c['category'] ?? c['label'] ?? 'OTHER').toString(),
+      );
+      final val = (c['total'] is num
+          ? (c['total'] as num).toDouble()
+          : (c['amount'] is num ? (c['amount'] as num).toDouble() : 0.0));
+      final color = categoryColors[i % categoryColors.length];
+      return _ChartSegment(label, val, color);
+    }).where((segment) => segment.value > 0).toList();
     final total = categories.fold<double>(0, (s, c) => s + c.value);
 
     return _buildGlassCard(
@@ -661,67 +651,78 @@ class _ReportsScreenState extends State<ReportsScreen>
             ),
           ),
           const SizedBox(height: 24),
-          Center(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _animation,
-                builder: (_, __) {
-                  final chartSize = ResponsiveUtils.isCompact(context)
-                      ? 200.0
-                      : 240.0;
-                  return SizedBox(
-                    width: chartSize,
-                    height: chartSize,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        CustomPaint(
-                          size: Size(chartSize, chartSize),
-                          painter: _DonutChartPainter(
-                            segments: categories,
-                            animationValue: _animation.value,
+          if (total <= 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: Center(
+                child: Text(
+                  _tr('No expenses recorded yet'),
+                  style: TextStyle(color: colors.textSecondary),
+                ),
+              ),
+            )
+          else
+            Center(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _animation,
+                  builder: (_, __) {
+                    final chartSize = ResponsiveUtils.isCompact(context)
+                        ? 200.0
+                        : 240.0;
+                    return SizedBox(
+                      width: chartSize,
+                      height: chartSize,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CustomPaint(
+                            size: Size(chartSize, chartSize),
+                            painter: _DonutChartPainter(
+                              segments: categories,
+                              animationValue: _animation.value,
+                            ),
                           ),
-                        ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _tr('TOTAL'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: colors.textSecondary,
-                                letterSpacing: 1.2,
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _tr('TOTAL'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.textSecondary,
+                                  letterSpacing: 1.2,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '₹${_formatAmount(total)}',
-                              style: TextStyle(
-                                fontSize: ResponsiveUtils.isCompact(context)
-                                    ? 18
-                                    : 22,
-                                fontWeight: FontWeight.bold,
-                                color: colors.textPrimary,
+                              const SizedBox(height: 4),
+                              Text(
+                                '₹${_formatAmount(total)}',
+                                style: TextStyle(
+                                  fontSize: ResponsiveUtils.isCompact(context)
+                                      ? 18
+                                      : 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.textPrimary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _tr('expenses'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textSecondary,
+                              const SizedBox(height: 2),
+                              Text(
+                                _tr('expenses'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colors.textSecondary,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
-          ),
           const SizedBox(height: 28),
           ...categories.map(
             (cat) => Padding(
@@ -814,51 +815,15 @@ class _ReportsScreenState extends State<ReportsScreen>
 
   Widget _buildTransactionTable(BuildContext context, ReportModel report) {
     final colors = AppTheme.of(context);
-    final rawRows = report.transactionBreakdown.isNotEmpty
-        ? report.transactionBreakdown
-        : [
-            {
-              'category': 'Client Payments',
-              'current': '+₹85,000.00',
-              'previous': '+₹72,000.00',
-              'variance': '+18.0%',
-              'isIncrease': true,
-              'type': 'INCOME',
-            },
-            {
-              'category': 'Labour Costs',
-              'current': '-₹40,239.00',
-              'previous': '-₹38,100.00',
-              'variance': '+5.6%',
-              'isIncrease': true,
-              'type': 'EXPENSE',
-            },
-            {
-              'category': 'Raw Materials',
-              'current': '-₹22,355.20',
-              'previous': '-₹24,500.00',
-              'variance': '-8.7%',
-              'isIncrease': false,
-              'type': 'EXPENSE',
-            },
-            {
-              'category': 'Fuel & Logistics',
-              'current': '-₹26,826.30',
-              'previous': '-₹25,200.00',
-              'variance': '+6.4%',
-              'isIncrease': true,
-              'type': 'EXPENSE',
-            },
-          ];
-
-    final rowsData = rawRows.where((item) {
-      final amt = (item['current'] as String? ?? '');
-      final type =
-          (item['type'] as String? ??
-          (amt.startsWith('+') ? 'INCOME' : 'EXPENSE'));
+    final rowsData = report.transactionBreakdown.where((item) {
+      final type = item['type']?.toString() ?? 'EXPENSE';
+      final value = item['amount'];
+      final amount = value is num ? value.toDouble() : 0.0;
+      final amountText =
+          '${type == 'INCOME' ? '+' : '-'}₹${_formatAmount(amount.abs())}';
       return ResponsiveUtils.matchesFilter(
         filter: _selectedFilter,
-        amountText: amt,
+        amountText: amountText,
         type: type,
       );
     }).toList();
@@ -904,7 +869,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
-                        _tr('CURRENT PERIOD'),
+                        _tr('RECORDED TOTAL'),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -987,7 +952,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
                 DataColumn(
                   label: Text(
-                    _tr('CURRENT PERIOD'),
+                    _tr('TYPE'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: colors.textSecondary,
@@ -996,7 +961,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
                 DataColumn(
                   label: Text(
-                    _tr('PREVIOUS PERIOD'),
+                    _tr('AMOUNT'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: colors.textSecondary,
@@ -1005,7 +970,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
                 DataColumn(
                   label: Text(
-                    _tr('VARIANCE'),
+                    _tr('TRANSACTIONS'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: colors.textSecondary,
@@ -1014,15 +979,17 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
               ],
               rows: rowsData.map((item) {
-                final category =
-                    item['category']?.toString() ?? 'General Expense';
-                final current = item['current']?.toString() ?? '₹0.00';
-                final previous = item['previous']?.toString() ?? '₹0.00';
-                final variance = item['variance']?.toString() ?? '0.0%';
-                final isIncrease = item['isIncrease'] == true;
-                final varColor = isIncrease
-                    ? const Color(0xFFef4444)
-                    : const Color(0xFF10b981);
+                final category = _categoryLabel(
+                  item['category']?.toString() ?? 'OTHER',
+                );
+                final type = item['type']?.toString() ?? 'EXPENSE';
+                final value = item['amount'];
+                final amount = value is num ? value.toDouble() : 0.0;
+                final amountText =
+                    '${type == 'INCOME' ? '+' : '-'}₹${_formatAmount(amount.abs())}';
+                final count = item['count'] is num
+                    ? (item['count'] as num).toInt()
+                    : 0;
                 IconData icon = Icons.category;
                 if (category.toLowerCase().contains('labour') ||
                     category.toLowerCase().contains('labor')) {
@@ -1039,14 +1006,21 @@ class _ReportsScreenState extends State<ReportsScreen>
                   context,
                   category,
                   icon,
-                  current,
-                  previous,
-                  variance,
-                  varColor,
+                  type,
+                  amountText,
+                  count,
                 );
               }).toList(),
             ),
           ),
+          if (rowsData.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _tr('No transactions for this filter'),
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ),
         ],
       ),
     );
@@ -1056,10 +1030,9 @@ class _ReportsScreenState extends State<ReportsScreen>
     BuildContext context,
     String category,
     IconData icon,
-    String current,
-    String previous,
-    String variance,
-    Color varianceColor,
+    String type,
+    String amount,
+    int count,
   ) {
     final colors = AppTheme.of(context);
     return DataRow(
@@ -1080,22 +1053,17 @@ class _ReportsScreenState extends State<ReportsScreen>
             ],
           ),
         ),
+        DataCell(Text(type, style: TextStyle(color: colors.textSecondary))),
         DataCell(
           Text(
-            current,
+            amount,
             style: TextStyle(
               fontWeight: FontWeight.w600,
               color: colors.textPrimary,
             ),
           ),
         ),
-        DataCell(Text(previous, style: TextStyle(color: colors.textMuted))),
-        DataCell(
-          Text(
-            variance,
-            style: TextStyle(fontWeight: FontWeight.bold, color: varianceColor),
-          ),
-        ),
+        DataCell(Text('$count', style: TextStyle(color: colors.textSecondary))),
       ],
     );
   }
@@ -1177,6 +1145,18 @@ class _ReportsScreenState extends State<ReportsScreen>
     return formatCompactNumber(amount);
   }
 
+  String _categoryLabel(String category) {
+    return category
+        .replaceAll('_', ' ')
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .map(
+          (word) =>
+              '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
+        )
+        .join(' ');
+  }
+
   void _showExportSnackBar(String format) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1219,6 +1199,7 @@ class _DonutChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final total = segments.fold<double>(0, (s, c) => s + c.value);
+    if (total <= 0) return;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2;
     const strokeWidth = 36.0;

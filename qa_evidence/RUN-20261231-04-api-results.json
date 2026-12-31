@@ -1,0 +1,77 @@
+{
+  "runId": "RUN-20261231-04",
+  "scope": "loopback API; disposable local MongoDB; synthetic users",
+  "commit": "unknown",
+  "results": [
+    {
+      "id": "AUTH-03",
+      "status": "Pass",
+      "detail": "GET /transactions -> 401 TOKEN_MISSING"
+    },
+    {
+      "id": "AUTH-04",
+      "status": "Pass",
+      "detail": "GET /transactions -> 401 TOKEN_INVALID_OR_EXPIRED"
+    },
+    {
+      "id": "API-01",
+      "status": "Pass",
+      "detail": "POST -> 201; stored amount 125.5"
+    },
+    {
+      "id": "TXN-05",
+      "status": "Pass",
+      "detail": "POST malformed amount -> 400; count 1 -> 1"
+    },
+    {
+      "id": "API-05",
+      "status": "Pass",
+      "detail": "GET invalid ID -> 404"
+    },
+    {
+      "id": "SEC-01",
+      "status": "Pass",
+      "detail": "GET B group as A -> 404"
+    },
+    {
+      "id": "DB-02",
+      "status": "Pass",
+      "detail": "POST B group as A -> 404; nonexistent group -> 404; B transaction count 0 -> 0"
+    },
+    {
+      "id": "SEC-08",
+      "status": "Pass",
+      "detail": "A expense total 125.5"
+    },
+    {
+      "id": "SEC-01-REG",
+      "status": "Pass",
+      "detail": "Group list contains only A; member/invitation routes 404, 404, 404, 404"
+    },
+    {
+      "id": "DB-02-REG",
+      "status": "Pass",
+      "detail": "A list excludes B; filtered list/update/delete return 404; B amount remains 777"
+    },
+    {
+      "id": "SEC-08-REG",
+      "status": "Pass",
+      "detail": "Foreign report filters return 404; A category total remains 125.5"
+    },
+    {
+      "id": "SEC-08-EXPORT-REG",
+      "status": "Pass",
+      "detail": "Dashboard/unified report show only A; CSV and PDF text exclude B amount 777"
+    },
+    {
+      "id": "DB-03",
+      "status": "Pass",
+      "detail": "Two local group balances reconciled"
+    },
+    {
+      "id": "SEC-ROLE-REG",
+      "status": "Pass",
+      "detail": "Viewer read 200/write 404; Editor write 201/manage 404"
+    }
+  ]
+}

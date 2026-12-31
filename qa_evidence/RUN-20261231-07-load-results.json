@@ -1,0 +1,99 @@
+{
+  "runId": "RUN-20261231-07",
+  "dateUtc": "2026-12-31T07:34:12.575Z",
+  "scope": "Exploratory bounded load; loopback Node API; disposable MongoDB; synthetic accounts only",
+  "profile": {
+    "baseline": "8 reads, 1 request/second",
+    "load": "20 bursts, 4 requests/burst, 1 burst/second",
+    "peakConcurrency": 4,
+    "totalMeasuredRequestsCeiling": 88,
+    "requestTimeoutMs": 5000,
+    "earlyStopUnexpectedErrors": 3,
+    "hardRunLimitSeconds": 90
+  },
+  "phases": {
+    "baseline": {
+      "requests": 8,
+      "errors": 0,
+      "observedRps": 1,
+      "elapsedMs": 8006,
+      "endpoints": {
+        "transactions": {
+          "requests": 4,
+          "errors": 0,
+          "p50Ms": 8.6,
+          "p95Ms": 18,
+          "p99Ms": 18,
+          "maxMs": 18
+        },
+        "profit-loss": {
+          "requests": 4,
+          "errors": 0,
+          "p50Ms": 6.5,
+          "p95Ms": 22,
+          "p99Ms": 22,
+          "maxMs": 22
+        }
+      }
+    },
+    "load": {
+      "requests": 80,
+      "errors": 0,
+      "observedRps": 4,
+      "elapsedMs": 20013,
+      "endpoints": {
+        "transaction-write": {
+          "requests": 20,
+          "errors": 0,
+          "p50Ms": 16.4,
+          "p95Ms": 17.5,
+          "p99Ms": 19.9,
+          "maxMs": 19.9
+        },
+        "transactions": {
+          "requests": 40,
+          "errors": 0,
+          "p50Ms": 15.5,
+          "p95Ms": 16.6,
+          "p99Ms": 19,
+          "maxMs": 19
+        },
+        "profit-loss": {
+          "requests": 20,
+          "errors": 0,
+          "p50Ms": 12.8,
+          "p95Ms": 13.8,
+          "p99Ms": 16.2,
+          "maxMs": 16.2
+        }
+      }
+    }
+  },
+  "stopReason": null,
+  "integrity": {
+    "countBefore": 10,
+    "countAfter": 30,
+    "successfulWrites": 20,
+    "countDeltaMatches": true,
+    "balanceBefore": -10,
+    "balanceAfter": -30,
+    "balanceDeltaMatches": true,
+    "otherGroupCountUnchanged": true
+  },
+  "resourceSamplesMb": {
+    "before": {
+      "backend": 102.2,
+      "mongo": 349.7
+    },
+    "afterBaseline": {
+      "backend": 103.6,
+      "mongo": 70.8
+    },
+    "afterLoad": {
+      "backend": 71.3,
+      "mongo": 47.1
+    }
+  },
+  "conclusion": "Local bounded run completed without unexpected API errors or ledger mismatch; no approved SLO comparison",
+  "finishedUtc": "2026-12-31T07:34:48.689Z"
+}

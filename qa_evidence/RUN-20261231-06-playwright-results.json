@@ -1,0 +1,21 @@
+{
+  "runId": "RUN-20261231-06",
+  "scope": "Playwright APIRequestContext; loopback API; disposable MongoDB; synthetic accounts",
+  "results": [
+    {
+      "id": "DEF-001",
+      "status": "Pass",
+      "detail": "A group/member reads 404; B own group read 200"
+    },
+    {
+      "id": "DEF-002",
+      "status": "Pass",
+      "detail": "A write 404; B balance -777 -> -777; B transaction count 1"
+    },
+    {
+      "id": "DEF-003",
+      "status": "Pass",
+      "detail": "A expenses 125.5; foreign filter 404; CSV excludes 777"
+    }
+  ]
+}

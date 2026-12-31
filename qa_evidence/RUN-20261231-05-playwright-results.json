@@ -1,0 +1,40 @@
+{
+  "runId": "RUN-20261231-05",
+  "browser": "Playwright Chromium via installed Chrome",
+  "build": "flutter build web --no-pub --no-web-resources-cdn",
+  "scope": "loopback static server; external fonts fulfilled from local test font; deployed API intercepted or blocked",
+  "blockedOrigins": [],
+  "fontLoaderPageErrors": 12,
+  "results": [
+    {
+      "id": "WEB-01",
+      "status": "Pass",
+      "detail": "390×844: login fields and navigation visible; no horizontal document overflow"
+    },
+    {
+      "id": "WEB-02",
+      "status": "Pass",
+      "detail": "Both validation errors rendered before any API request"
+    },
+    {
+      "id": "WEB-03",
+      "status": "Pass",
+      "detail": "Synthetic 401 response displayed; deployed API request intercepted in Playwright"
+    },
+    {
+      "id": "WEB-04",
+      "status": "Pass",
+      "detail": "OTP tab exposes mobile-number input"
+    },
+    {
+      "id": "WEB-05",
+      "status": "Pass",
+      "detail": "Login to signup navigation rendered without an API request"
+    },
+    {
+      "id": "WEB-06",
+      "status": "Pass",
+      "detail": "1280×800: form and desktop showcase visible; no horizontal document overflow"
+    }
+  ]
+}

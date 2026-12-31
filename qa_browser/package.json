@@ -1,0 +1,10 @@
+{
+  "name": "spendhike-browser-qa",
+  "private": true,
+  "scripts": {
+    "test": "node --test spendhike.spec.js"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
