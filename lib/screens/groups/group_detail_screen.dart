@@ -8,6 +8,8 @@ import '../../widgets/language_switcher.dart';
 import '../../widgets/theme_switcher.dart';
 import '../transaction/new_transaction_screen.dart';
 import '../../services/data_sync_notifier.dart';
+import '../../services/financial_filters.dart';
+import '../reports/site_ledger_screen.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final String groupName;
@@ -33,12 +35,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void initState() {
     super.initState();
     DataSyncNotifier.instance.addListener(_refreshData);
+    FinancialFilters.revision.addListener(_refreshData);
     _refreshData();
   }
 
   @override
   void dispose() {
     DataSyncNotifier.instance.removeListener(_refreshData);
+    FinancialFilters.revision.removeListener(_refreshData);
     super.dispose();
   }
 
@@ -62,8 +66,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
 
     final targetGroupId = matchedGroup?.id ?? '';
+    final selectedSiteId = FinancialFilters.siteId;
+    if (selectedSiteId != null && selectedSiteId != targetGroupId) {
+      return {'group': matchedGroup, 'transactions': <Map<String, dynamic>>[]};
+    }
     final transactions = await ApiService.getTransactionsList(
       projectId: targetGroupId.isNotEmpty ? targetGroupId : null,
+      from: FinancialFilters.from,
+      to: FinancialFilters.to,
     );
 
     return {'group': matchedGroup, 'transactions': transactions};
@@ -174,6 +184,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
       ),
       actions: [
+        IconButton(
+          tooltip: 'Site Ledger',
+          icon: Icon(Icons.menu_book_outlined, color: colors.textPrimary),
+          onPressed: () async {
+            final groups = await ApiService.getGroups();
+            if (!context.mounted) return;
+            for (final group in groups) {
+              if (group.name.toLowerCase().trim() == widget.groupName.toLowerCase().trim()) {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => SiteLedgerScreen(initialSiteId: group.id)));
+                return;
+              }
+            }
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Site could not be found')));
+          },
+        ),
         const ThemeSwitcherButton(),
         const LanguageSwitcherButton(),
         IconButton(

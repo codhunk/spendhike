@@ -5,6 +5,8 @@ import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../services/data_sync_notifier.dart';
 import '../../config/app_theme.dart';
+import '../../widgets/financial_filter_bar.dart';
+import '../reports/site_ledger_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -21,12 +23,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     DataSyncNotifier.instance.addListener(_refresh);
+    FinancialFilters.revision.addListener(_refresh);
     _loadDashboard(forceRefresh: false);
   }
 
   @override
   void dispose() {
     DataSyncNotifier.instance.removeListener(_refresh);
+    FinancialFilters.revision.removeListener(_refresh);
     super.dispose();
   }
 
@@ -39,6 +43,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _dashboardFuture = ApiService.getDashboard(
           forceRefresh: forceRefresh,
+          siteId: FinancialFilters.siteId,
+          from: FinancialFilters.from,
+          to: FinancialFilters.to,
         );
       });
     }
@@ -84,7 +91,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return FutureBuilder<DashboardModel>(
           future: _dashboardFuture,
           builder: (context, snapshot) {
-            final data = snapshot.data ?? ApiService.cachedDashboard;
+            final data =
+                snapshot.data ??
+                (FinancialFilters.siteId == null &&
+                        FinancialFilters.from == null &&
+                        FinancialFilters.to == null
+                    ? ApiService.cachedDashboard
+                    : null);
             if (snapshot.connectionState == ConnectionState.waiting &&
                 data == null) {
               return const Center(
@@ -97,6 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const FinancialFilterBar(),
                     Text(_tr('Dashboard data could not be loaded.')),
                     const SizedBox(height: 8),
                     TextButton.icon(
@@ -112,7 +126,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return RefreshIndicator(
               color: const Color(0xFF0453CD),
               onRefresh: () async {
-                final future = ApiService.getDashboard(forceRefresh: true);
+                final future = ApiService.getDashboard(
+                  forceRefresh: true,
+                  siteId: FinancialFilters.siteId,
+                  from: FinancialFilters.from,
+                  to: FinancialFilters.to,
+                );
                 setState(() => _dashboardFuture = future);
                 try {
                   await future;
@@ -134,6 +153,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => SiteLedgerScreen(
+                                  initialSiteId: FinancialFilters.siteId,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.menu_book_outlined),
+                            label: const Text('Site Ledger'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         if (snapshot.hasError)
                           _buildDashboardErrorNotice(context),
                         _buildHeroCard(context, data),
@@ -142,6 +177,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         SizedBox(height: isCompact ? 20 : 28),
                         _buildActiveSites(context, data),
                         SizedBox(height: isCompact ? 20 : 28),
+                        const FinancialFilterBar(),
+                        const SizedBox(height: 12),
                         _buildRecentActivity(context, data),
                       ],
                     ),
@@ -392,15 +429,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   height: 40,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _buildBar(context, 0.40, false),
-                      _buildBar(context, 0.60, false),
-                      _buildBar(context, 0.45, false),
-                      _buildBar(context, 0.80, false),
-                      _buildBar(context, 1.00, true),
-                      _buildBar(context, 0.70, false),
-                      _buildBar(context, 0.90, false),
-                    ],
+                    children: List.generate(data.weeklySeries.length, (index) {
+                      final maxValue = data.weeklySeries.fold<double>(
+                        0,
+                        (max, value) => value.abs() > max ? value.abs() : max,
+                      );
+                      return _buildBar(
+                        context,
+                        maxValue == 0
+                            ? 0
+                            : data.weeklySeries[index].abs() / maxValue,
+                        index == data.weeklySeries.length - 1,
+                      );
+                    }),
                   ),
                 ),
               ],
@@ -542,7 +583,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   site['name'] ?? '',
                   site['amount'] ?? '',
                   _tr(status),
-                  (site['progress'] as num? ?? 0.5).toDouble(),
+                  (site['progress'] as num?)?.toDouble(),
                   color,
                   bg,
                 ),
@@ -559,12 +600,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String name,
     String amount,
     String status,
-    double progress,
+    double? progress,
     Color statusColor,
     Color statusBg,
   ) {
     final colors = AppTheme.of(context);
-    final double safeProgress = (progress.isFinite && !progress.isNaN)
+    final double safeProgress = (progress != null && progress.isFinite)
         ? progress.clamp(0.0, 1.0)
         : 0.0;
     final progressColor = statusColor;
@@ -625,16 +666,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: safeProgress,
-              backgroundColor: colors.border,
-              valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-              minHeight: 6,
+          if (progress != null) const SizedBox(height: 12),
+          if (progress != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: safeProgress,
+                backgroundColor: colors.border,
+                valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                minHeight: 6,
+              ),
             ),
-          ),
         ],
       ),
     );

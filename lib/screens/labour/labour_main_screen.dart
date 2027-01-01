@@ -189,12 +189,12 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                   text: _tr('Dashboard'),
                 ),
                 Tab(
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  text: _tr('Site Kharcha'),
-                ),
-                Tab(
                   icon: const Icon(Icons.how_to_reg_outlined),
                   text: _tr('Daily Attendance'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  text: _tr('Site Kharcha'),
                 ),
                 Tab(
                   icon: const Icon(Icons.people_outline),
@@ -217,8 +217,8 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                   controller: _tabController,
                   children: [
                     _buildDashboardTab(),
-                    _buildSiteKharchaTab(),
                     _buildAttendanceTab(),
+                    _buildSiteKharchaTab(),
                     _buildLabourersTab(),
                     _buildPaymentsTab(),
                     _buildReportsTab(),
@@ -1676,6 +1676,31 @@ class _LabourMainScreenState extends State<LabourMainScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          DropdownButtonFormField<String>(
+            value: _selectedSiteId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _tr('Select Site/Project'),
+              prefixIcon: const Icon(Icons.construction),
+            ),
+            items: _sites
+                .map(
+                  (site) => DropdownMenuItem<String>(
+                    value: site.id,
+                    child: Text(site.name, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (siteId) {
+              if (siteId == null || siteId == _selectedSiteId) return;
+              setState(() {
+                _selectedSiteId = siteId;
+                _expenses = [];
+              });
+              _refreshAllTabs();
+            },
+          ),
+          const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
               final isMobile = constraints.maxWidth < 500;
@@ -1783,18 +1808,135 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: Text(
-                      formatCompactCurrency(amount),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Color(0xFF8B5CF6),
-                      ),
+                    onTap: () => _showKharchaDetailsModal(exp),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatCompactCurrency(amount),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF8B5CF6),
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              _showEditKharchaModal(exp);
+                            } else if (value == 'delete') {
+                              _confirmDeleteKharcha(exp);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text(_tr('Edit')),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(_tr('Delete')),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
             ),
+        ],
+      ),
+    );
+  }
+
+  void _showKharchaDetailsModal(Map<String, dynamic> expense) {
+    final siteValue = expense['siteId'];
+    final siteId = siteValue is Map
+        ? siteValue['_id']?.toString()
+        : siteValue?.toString();
+    var siteName = _tr('Site');
+    if (siteValue is Map) {
+      siteName = (siteValue['name'] ?? siteValue['title'] ?? siteName)
+          .toString();
+    } else {
+      for (final site in _sites) {
+        if (site.id == siteId) {
+          siteName = site.name;
+          break;
+        }
+      }
+    }
+    final date = DateTime.tryParse((expense['date'] ?? '').toString());
+    final allocations = expense['allocations'] is List
+        ? List<Map<String, dynamic>>.from(expense['allocations'])
+        : <Map<String, dynamic>>[];
+
+    String allocationLabourName(Map<String, dynamic> allocation) {
+      final labourValue = allocation['labourId'];
+      if (labourValue is Map && labourValue['name'] != null) {
+        return labourValue['name'].toString();
+      }
+      final labourId = labourValue is Map
+          ? labourValue['_id']?.toString()
+          : labourValue?.toString();
+      for (final labour in _labours) {
+        if (labour['_id']?.toString() == labourId) {
+          return labour['name']?.toString() ?? _tr('Labour');
+        }
+      }
+      return _tr('Labour');
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tr('Site Kharcha Details')),
+        content: SizedBox(
+          width: MediaQuery.sizeOf(context).width > 800
+              ? 600
+              : double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${_tr('Site')}: $siteName'),
+                Text(
+                  '${_tr('Expense Date')}: ${date == null ? '-' : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'}',
+                ),
+                Text(
+                  '${_tr('Total Amount')}: ${formatCompactCurrency(expense['amount'] ?? 0)}',
+                ),
+                const Divider(height: 24),
+                Text(
+                  '${_tr('Shared with')} ${allocations.length} ${_tr('workers')}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                if (allocations.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_tr('No labourers were allocated')),
+                  )
+                else
+                  ...allocations.map((allocation) {
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(allocationLabourName(allocation)),
+                      trailing: Text(
+                        formatCompactCurrency(allocation['amount'] ?? 0),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_tr('Close')),
+          ),
         ],
       ),
     );
@@ -2729,6 +2871,7 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                     controller: amountCtrl,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: _tr('Amount (₹) *')),
+                    onChanged: (_) => setModalState(() {}),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -2847,13 +2990,25 @@ class _LabourMainScreenState extends State<LabourMainScreen>
     );
   }
 
-  void _showRecordKharchaModal() {
+  Future<void> _showRecordKharchaModal() async {
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String category = 'Food';
     String pmtMethod = 'Cash';
+    DateTime selectedDate = DateTime.now();
     String? modalSiteId =
         _selectedSiteId ?? (_sites.isNotEmpty ? _sites.first.id : null);
+    var modalLabours = modalSiteId == null
+        ? <Map<String, dynamic>>[]
+        : await ApiService.getLabours(siteId: modalSiteId);
+    if (!mounted) return;
+    var isLoadingLabours = false;
+    bool isIncludedInSiteKharcha(Map<String, dynamic> labour) =>
+        labour['includeInSiteKharcha'] != false;
+    final Set<String> selectedLabourIds = modalLabours
+        .where(isIncludedInSiteKharcha)
+        .map((labour) => labour['_id'].toString())
+        .toSet();
     bool isSaving = false;
 
     showDialog(
@@ -2863,94 +3018,204 @@ class _LabourMainScreenState extends State<LabourMainScreen>
           return AlertDialog(
             title: Text(_tr('Record Site Kharcha')),
             content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    value: modalSiteId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: _tr('Select Site/Project'),
+              child: SizedBox(
+                width: MediaQuery.sizeOf(context).width > 800
+                    ? 680
+                    : double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: modalSiteId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: _tr('Select Site/Project'),
+                      ),
+                      items: _sites
+                          .map(
+                            (site) => DropdownMenuItem<String>(
+                              value: site.id,
+                              child: Text(site.title),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) async {
+                        setModalState(() {
+                          modalSiteId = val;
+                          modalLabours = [];
+                          selectedLabourIds.clear();
+                          isLoadingLabours = val != null;
+                        });
+                        if (val == null) return;
+                        final fetchedLabours = await ApiService.getLabours(
+                          siteId: val,
+                        );
+                        if (!context.mounted) return;
+                        setModalState(() {
+                          if (modalSiteId != val) return;
+                          modalLabours = fetchedLabours;
+                          isLoadingLabours = false;
+                          selectedLabourIds.addAll(
+                            modalLabours
+                                .where(isIncludedInSiteKharcha)
+                                .map((labour) => labour['_id'].toString()),
+                          );
+                        });
+                      },
                     ),
-                    items: _sites
-                        .map(
-                          (site) => DropdownMenuItem<String>(
-                            value: site.id,
-                            child: Text(site.title),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: category,
+                      decoration: InputDecoration(labelText: _tr('Category *')),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'Food',
+                          child: Text(_tr('Food')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Tea/Water',
+                          child: Text(_tr('Tea/Water')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Transportation',
+                          child: Text(_tr('Transportation')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Accommodation',
+                          child: Text(_tr('Accommodation')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Tools',
+                          child: Text(_tr('Tools')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Safety Equipment',
+                          child: Text(_tr('Safety Equipment')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Medical',
+                          child: Text(_tr('Medical')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Other',
+                          child: Text(_tr('Other')),
+                        ),
+                      ],
+                      onChanged: (val) => setModalState(() => category = val!),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: _tr('Amount (₹) *'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_tr('Expense Date')),
+                      subtitle: Text(
+                        '${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}',
+                      ),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365),
                           ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      setModalState(() => modalSiteId = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: category,
-                    decoration: InputDecoration(labelText: _tr('Category *')),
-                    items: [
-                      DropdownMenuItem(value: 'Food', child: Text(_tr('Food'))),
-                      DropdownMenuItem(
-                        value: 'Tea/Water',
-                        child: Text(_tr('Tea/Water')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Transportation',
-                        child: Text(_tr('Transportation')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Accommodation',
-                        child: Text(_tr('Accommodation')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Tools',
-                        child: Text(_tr('Tools')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Safety Equipment',
-                        child: Text(_tr('Safety Equipment')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Medical',
-                        child: Text(_tr('Medical')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Other',
-                        child: Text(_tr('Other')),
-                      ),
-                    ],
-                    onChanged: (val) => setModalState(() => category = val!),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amountCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: _tr('Amount (₹) *')),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: pmtMethod,
-                    decoration: InputDecoration(
-                      labelText: _tr('Payment Method'),
+                        );
+                        if (picked != null) {
+                          setModalState(() => selectedDate = picked);
+                        }
+                      },
                     ),
-                    items: [
-                      DropdownMenuItem(value: 'Cash', child: Text(_tr('Cash'))),
-                      DropdownMenuItem(value: 'UPI', child: Text(_tr('UPI'))),
-                      DropdownMenuItem(
-                        value: 'Bank Transfer',
-                        child: Text(_tr('Bank Transfer')),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _tr('Share with selected labourers'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ],
-                    onChanged: (val) => setModalState(() => pmtMethod = val!),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: descCtrl,
-                    decoration: InputDecoration(
-                      labelText: _tr('Description / Notes'),
                     ),
-                  ),
-                ],
+                    if (isLoadingLabours)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      )
+                    else if (modalLabours.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          _tr('No labourers available for this site'),
+                        ),
+                      )
+                    else
+                      ...modalLabours.map((labour) {
+                        final labourId = labour['_id'].toString();
+                        final labourName =
+                            labour['name']?.toString() ?? _tr('Labour');
+                        final included = isIncludedInSiteKharcha(labour);
+                        return SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(labourName),
+                          subtitle: included
+                              ? null
+                              : Text(_tr('Excluded from Site Kharcha sharing')),
+                          value:
+                              included && selectedLabourIds.contains(labourId),
+                          onChanged: (value) {
+                            if (!included) return;
+                            setModalState(() {
+                              if (value) {
+                                selectedLabourIds.add(labourId);
+                              } else {
+                                selectedLabourIds.remove(labourId);
+                              }
+                            });
+                          },
+                        );
+                      }),
+                    if (selectedLabourIds.isNotEmpty &&
+                        (double.tryParse(amountCtrl.text.trim()) ?? 0) > 0)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${_tr('Share per selected labourer')}: ${formatCompactCurrency((double.parse(amountCtrl.text.trim()) / selectedLabourIds.length))}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: pmtMethod,
+                      decoration: InputDecoration(
+                        labelText: _tr('Payment Method'),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'Cash',
+                          child: Text(_tr('Cash')),
+                        ),
+                        DropdownMenuItem(value: 'UPI', child: Text(_tr('UPI'))),
+                        DropdownMenuItem(
+                          value: 'Bank Transfer',
+                          child: Text(_tr('Bank Transfer')),
+                        ),
+                      ],
+                      onChanged: (val) => setModalState(() => pmtMethod = val!),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descCtrl,
+                      decoration: InputDecoration(
+                        labelText: _tr('Description / Notes'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             actions: [
@@ -2981,6 +3246,17 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                           );
                           return;
                         }
+                        if (selectedLabourIds.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _tr('Select at least one labourer'),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                          return;
+                        }
 
                         setModalState(() => isSaving = true);
 
@@ -2988,8 +3264,10 @@ class _LabourMainScreenState extends State<LabourMainScreen>
                           'siteId': modalSiteId,
                           'category': category,
                           'amount': amt,
+                          'date': selectedDate.toIso8601String(),
                           'paymentMethod': pmtMethod,
                           'description': descCtrl.text.trim(),
+                          'selectedLabourIds': selectedLabourIds.toList(),
                         });
 
                         if (!context.mounted) return;
@@ -3034,6 +3312,300 @@ class _LabourMainScreenState extends State<LabourMainScreen>
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _showEditKharchaModal(Map<String, dynamic> expense) {
+    final expenseId = expense['_id']?.toString();
+    if (expenseId == null ||
+        expenseId.isEmpty ||
+        !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(expenseId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Invalid expense record ID. Refresh the page and try again.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final amountCtrl = TextEditingController(
+      text: (expense['amount'] ?? '').toString(),
+    );
+    final descCtrl = TextEditingController(
+      text: (expense['description'] ?? '').toString(),
+    );
+    String category = (expense['category'] ?? 'Other').toString();
+    String paymentMethod = (expense['paymentMethod'] ?? 'Cash').toString();
+    DateTime selectedDate =
+        DateTime.tryParse((expense['date'] ?? '').toString()) ?? DateTime.now();
+
+    final allocations = expense['allocations'] is List
+        ? List<dynamic>.from(expense['allocations'])
+        : <dynamic>[];
+    final eligibleLabourIds = _labours
+        .where((labour) => labour['includeInSiteKharcha'] != false)
+        .map((labour) => labour['_id'].toString())
+        .toSet();
+    final Set<String> selectedLabourIds = allocations
+        .map((allocation) {
+          final labour = allocation is Map ? allocation['labourId'] : null;
+          if (labour is Map) return labour['_id'].toString();
+          return labour?.toString() ?? '';
+        })
+        .where((id) => id.isNotEmpty && eligibleLabourIds.contains(id))
+        .toSet();
+    if (selectedLabourIds.isEmpty) {
+      for (final labour in _labours.where(
+        (labour) => labour['includeInSiteKharcha'] != false,
+      )) {
+        selectedLabourIds.add(labour['_id'].toString());
+      }
+    }
+
+    bool isSaving = false;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return AlertDialog(
+            title: Text(_tr('Edit Site Kharcha')),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: MediaQuery.sizeOf(context).width > 800
+                    ? 680
+                    : double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: _tr('Amount (₹) *'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: category,
+                      decoration: InputDecoration(labelText: _tr('Category *')),
+                      items:
+                          const [
+                                'Food',
+                                'Tea/Water',
+                                'Transportation',
+                                'Accommodation',
+                                'Tools',
+                                'Safety Equipment',
+                                'Medical',
+                                'Other',
+                              ]
+                              .map(
+                                (value) => DropdownMenuItem(
+                                  value: value,
+                                  child: Text(_tr(value)),
+                                ),
+                              )
+                              .toList(),
+                      onChanged: (value) =>
+                          setModalState(() => category = value ?? category),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: paymentMethod,
+                      decoration: InputDecoration(
+                        labelText: _tr('Payment Method'),
+                      ),
+                      items: const ['Cash', 'UPI', 'Bank Transfer']
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(_tr(value)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setModalState(
+                        () => paymentMethod = value ?? paymentMethod,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_tr('Expense Date')),
+                      subtitle: Text(
+                        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}',
+                      ),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365),
+                          ),
+                        );
+                        if (picked != null) {
+                          setModalState(() => selectedDate = picked);
+                        }
+                      },
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _tr('Share with selected labourers'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    ..._labours.map((labour) {
+                      final labourId = labour['_id'].toString();
+                      final name = labour['name']?.toString() ?? _tr('Labour');
+                      final included = labour['includeInSiteKharcha'] != false;
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(name),
+                        subtitle: included
+                            ? null
+                            : Text(_tr('Excluded from Site Kharcha sharing')),
+                        value: included && selectedLabourIds.contains(labourId),
+                        onChanged: (value) {
+                          if (!included) return;
+                          setModalState(() {
+                            if (value) {
+                              selectedLabourIds.add(labourId);
+                            } else {
+                              selectedLabourIds.remove(labourId);
+                            }
+                          });
+                        },
+                      );
+                    }),
+                    TextField(
+                      controller: descCtrl,
+                      decoration: InputDecoration(
+                        labelText: _tr('Description / Notes'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(_tr('Cancel')),
+              ),
+              ElevatedButton(
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        final amount =
+                            double.tryParse(amountCtrl.text.trim()) ?? 0;
+                        if (amount <= 0 || selectedLabourIds.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _tr(
+                                  'Enter a valid amount and select at least one labourer',
+                                ),
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                          return;
+                        }
+                        setModalState(() => isSaving = true);
+                        final res =
+                            await ApiService.updateLabourExpense(expenseId, {
+                              'siteId': expense['siteId'] is Map
+                                  ? expense['siteId']['_id']
+                                  : expense['siteId'],
+                              'category': category,
+                              'amount': amount,
+                              'date': selectedDate.toIso8601String(),
+                              'paymentMethod': paymentMethod,
+                              'description': descCtrl.text.trim(),
+                              'selectedLabourIds': selectedLabourIds.toList(),
+                            });
+                        if (!context.mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              res['message'] ??
+                                  (res['success'] == true
+                                      ? _tr('Expense updated')
+                                      : _tr('Failed to update expense')),
+                            ),
+                            backgroundColor: res['success'] == true
+                                ? Colors.green
+                                : Colors.red,
+                          ),
+                        );
+                        if (res['success'] == true) _refreshAllTabs();
+                      },
+                child: Text(_tr('Save')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _confirmDeleteKharcha(Map<String, dynamic> expense) {
+    final expenseId = expense['_id']?.toString();
+    if (expenseId == null ||
+        expenseId.isEmpty ||
+        !RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(expenseId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Invalid expense record ID. Refresh the page and try again.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tr('Delete Site Kharcha')),
+        content: Text(_tr('Delete this expense record?')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final res = await ApiService.deleteLabourExpense(expenseId);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    res['message'] ??
+                        (res['success'] == true
+                            ? _tr('Expense deleted')
+                            : _tr('Failed to delete expense')),
+                  ),
+                  backgroundColor: res['success'] == true
+                      ? Colors.green
+                      : Colors.red,
+                ),
+              );
+              if (res['success'] == true) _refreshAllTabs();
+            },
+            child: Text(_tr('Delete')),
+          ),
+        ],
       ),
     );
   }

@@ -4,6 +4,7 @@ import '../../models/app_models.dart';
 import '../../services/api_service.dart';
 import '../../services/data_sync_notifier.dart';
 import '../../services/app_settings.dart';
+import '../../services/ledger_file_saver.dart';
 import '../../widgets/language_switcher.dart';
 import '../../widgets/theme_switcher.dart';
 
@@ -19,6 +20,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
+  bool _isDownloadingLedger = false;
   Map<String, dynamic>? _labourData;
   Map<String, dynamic>? _summary;
   List<dynamic> _ledger = [];
@@ -71,6 +73,36 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
         _sites = sites;
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _downloadLabourLedger() async {
+    if (_isDownloadingLedger) return;
+    setState(() => _isDownloadingLedger = true);
+    try {
+      final bytes = await ApiService.downloadLabourLedgerPdf(widget.labourId);
+      final labourCode = (_labourData?['labourId'] ?? widget.labourId)
+          .toString()
+          .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final path = await saveLedgerPdf(
+        bytes,
+        'SpendHike_Labour_Ledger_$labourCode.pdf',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${_tr('Ledger PDF saved')}: $path')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${_tr('Ledger PDF download failed')}: $error'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDownloadingLedger = false);
     }
   }
 
@@ -518,146 +550,200 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
   Widget _buildLedgerTab() {
     final colors = AppTheme.of(context);
     if (_ledger.isEmpty) {
-      return Center(child: Text(_tr('No ledger entries yet.')));
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _isDownloadingLedger ? null : _downloadLabourLedger,
+                icon: const Icon(Icons.download),
+                label: Text(_tr('Download Labour Ledger PDF')),
+              ),
+            ),
+          ),
+          if (_isDownloadingLedger) const LinearProgressIndicator(),
+          Expanded(child: Center(child: Text(_tr('No ledger entries yet.')))),
+        ],
+      );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SingleChildScrollView(
-        child: DataTable(
-          headingRowColor: WidgetStateProperty.all(
-            colors.isDark ? colors.surfaceSubtle : const Color(0xFF041627),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _isDownloadingLedger ? null : _downloadLabourLedger,
+              icon: const Icon(Icons.download),
+              label: Text(_tr('Download Labour Ledger PDF')),
+            ),
           ),
-          headingTextStyle: TextStyle(
-            color: colors.isDark ? colors.textPrimary : Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-          ),
-          columns: [
-            DataColumn(label: Text(_tr('Date'))),
-            DataColumn(label: Text(_tr('Description'))),
-            DataColumn(label: Text(_tr('Dihadi'))),
-            DataColumn(label: Text(_tr('Rate'))),
-            DataColumn(label: Text(_tr('Earned'))),
-            DataColumn(label: Text(_tr('Payment'))),
-            DataColumn(label: Text(_tr('Advance'))),
-            DataColumn(label: Text(_tr('Deduction'))),
-            DataColumn(label: Text(_tr('Adjustment'))),
-            DataColumn(label: Text(_tr('Balance'))),
-          ],
-          rows: _ledger.map((row) {
-            final dateStr = (row['date'] ?? '').toString().split('T').first;
-            final desc = row['description'] ?? '';
-            final dihadi = row['dihadi'] != null
-                ? row['dihadi'].toString()
-                : '-';
-            final rate = row['rate'] != null
-                ? formatCompactCurrency(row['rate'])
-                : '-';
-            final earned = row['earnedAmount'] > 0
-                ? formatCompactCurrency(row['earnedAmount'])
-                : '-';
-            final pmt = row['payment'] > 0
-                ? formatCompactCurrency(row['payment'])
-                : '-';
-            final adv = row['advance'] > 0
-                ? formatCompactCurrency(row['advance'])
-                : '-';
-            final ded = row['deduction'] > 0
-                ? formatCompactCurrency(row['deduction'])
-                : '-';
-            final adj = row['adjustment'] != 0
-                ? formatCompactCurrency(row['adjustment'])
-                : '-';
-            final bal = formatCompactCurrency(row['balance'] ?? 0);
-
-            return DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    dateStr,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    desc,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    dihadi,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    rate,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    earned,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.indigo,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    pmt,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.green,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    adv,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.orange,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    ded,
-                    style: const TextStyle(fontSize: 12, color: Colors.purple),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    adj,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    bal,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: colors.primary,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
         ),
-      ),
+        if (_isDownloadingLedger) const LinearProgressIndicator(),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SingleChildScrollView(
+              child: DataTable(
+                headingRowColor: WidgetStateProperty.all(
+                  colors.isDark
+                      ? colors.surfaceSubtle
+                      : const Color(0xFF041627),
+                ),
+                headingTextStyle: TextStyle(
+                  color: colors.isDark ? colors.textPrimary : Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+                columns: [
+                  DataColumn(label: Text(_tr('Date'))),
+                  DataColumn(label: Text(_tr('Description'))),
+                  DataColumn(label: Text(_tr('Dihadi'))),
+                  DataColumn(label: Text(_tr('Rate'))),
+                  DataColumn(label: Text(_tr('Earned'))),
+                  DataColumn(label: Text(_tr('Payment'))),
+                  DataColumn(label: Text(_tr('Advance'))),
+                  DataColumn(label: Text(_tr('Deduction'))),
+                  DataColumn(label: Text(_tr('Adjustment'))),
+                  DataColumn(label: Text(_tr('Balance'))),
+                ],
+                rows: _ledger.map((row) {
+                  final dateStr = (row['date'] ?? '')
+                      .toString()
+                      .split('T')
+                      .first;
+                  final desc = row['description'] ?? '';
+                  final dihadi = row['dihadi'] != null
+                      ? row['dihadi'].toString()
+                      : '-';
+                  final rate = row['rate'] != null
+                      ? formatCompactCurrency(row['rate'])
+                      : '-';
+                  final earned = row['earnedAmount'] > 0
+                      ? formatCompactCurrency(row['earnedAmount'])
+                      : '-';
+                  final pmt = row['payment'] > 0
+                      ? formatCompactCurrency(row['payment'])
+                      : '-';
+                  final adv = row['advance'] > 0
+                      ? formatCompactCurrency(row['advance'])
+                      : '-';
+                  final ded = row['deduction'] > 0
+                      ? formatCompactCurrency(row['deduction'])
+                      : '-';
+                  final adj = row['adjustment'] != 0
+                      ? formatCompactCurrency(row['adjustment'])
+                      : '-';
+                  final bal = formatCompactCurrency(row['balance'] ?? 0);
+
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          dateStr,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          desc,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          dihadi,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          rate,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          earned,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.indigo,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          pmt,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.green,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          adv,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.orange,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          ded,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.purple,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          adj,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          bal,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -786,6 +872,8 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
     String? siteId = _sites.any((site) => site.id == currentSiteId)
         ? currentSiteId
         : null;
+    bool includeInSiteKharcha =
+        _labourData!['includeInSiteKharcha'] != false;
     bool isSaving = false;
 
     showDialog(
@@ -870,6 +958,17 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                     ),
                     const SizedBox(height: 12),
                   ],
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(_tr('Include in Site Kharcha Sharing')),
+                    subtitle: Text(
+                      _tr('Applies to future shared site expenses only'),
+                    ),
+                    value: includeInSiteKharcha,
+                    onChanged: (value) {
+                      setModalState(() => includeInSiteKharcha = value);
+                    },
+                  ),
                   DropdownButtonFormField<String>(
                     value: status,
                     decoration: InputDecoration(
@@ -930,6 +1029,7 @@ class _LabourDetailScreenState extends State<LabourDetailScreen>
                             'address': addressCtrl.text.trim(),
                             'status': status,
                             if (siteId != null) 'siteId': siteId,
+                            'includeInSiteKharcha': includeInSiteKharcha,
                           },
                         );
 

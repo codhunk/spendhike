@@ -243,6 +243,7 @@ class DashboardModel {
   final String debit;
   final String credit;
   final String weeklyTrend;
+  final List<double> weeklySeries;
   final int pendingTasks;
   final List<Map<String, dynamic>> activeSites;
   final List<Map<String, dynamic>> recentActivities;
@@ -253,6 +254,7 @@ class DashboardModel {
     required this.debit,
     required this.credit,
     required this.weeklyTrend,
+    this.weeklySeries = const [],
     required this.pendingTasks,
     required this.activeSites,
     required this.recentActivities,
@@ -272,6 +274,7 @@ class DashboardModel {
       debit: formatCompactCurrency(json['debit'], prefix: '-'),
       credit: formatCompactCurrency(json['credit'], prefix: '-'),
       weeklyTrend: json['weeklyTrend'] ?? '+0.0%',
+      weeklySeries: (json['weeklySeries'] as List? ?? []).map((value) => (value as num).toDouble()).toList(),
       pendingTasks: json['pendingTasks'] ?? (json['activeGroupsCount'] ?? 0),
       activeSites: activeSites.map((site) {
         final amount = site['amount'];
@@ -304,6 +307,7 @@ class ReportModel {
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> transactionBreakdown;
   final Map<String, dynamic> forecast;
+  final List<Map<String, dynamic>> monthlyTrend;
 
   ReportModel({
     required this.totalIncome,
@@ -313,6 +317,7 @@ class ReportModel {
     required this.categories,
     required this.transactionBreakdown,
     required this.forecast,
+    this.monthlyTrend = const [],
   });
 
   factory ReportModel.fromJson(Map<String, dynamic> json) {
@@ -326,6 +331,7 @@ class ReportModel {
         json['transactionBreakdown'] ?? [],
       ),
       forecast: Map<String, dynamic>.from(json['forecast'] ?? {}),
+      monthlyTrend: List<Map<String, dynamic>>.from(json['monthlyTrend'] ?? []),
     );
   }
 }

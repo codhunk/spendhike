@@ -55,3 +55,28 @@ the backend from `spendhike_backend` with `npm run build`. For lifecycle testing
 log in and unlock locally, then test refresh after 15 minutes, app resumes and
 reopens after 10/24 hours, concurrent requests, expired/replayed refresh tokens,
 offline refresh, and logout/session revocation.
+
+## Site ledgers and sharing
+
+The Dashboard and Reports filters share one selection of site, From Date, and To
+Date. The API accepts `projectId`, `fromDate`, and `toDate` (`YYYY-MM-DD`) on
+dashboard and report requests. Dates are inclusive UTC calendar days.
+
+Each authorized project group has a ledger at
+`GET /api/v1/reports/sites/:id/ledger`; append `/pdf` to download a real PDF.
+The ledger shows the balance before the selected start date, each transaction,
+period debits and credits, and the closing balance. Site managers and owners can
+send the PDF through `POST /api/v1/reports/sites/:id/ledger/email` with an
+`email` field (up to ten comma-separated recipients). Configure `RESEND_API_KEY`
+or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS` on the backend. Set
+`EMAIL_FROM` to an address verified by the mail provider.
+
+WhatsApp sharing uses `POST /api/v1/reports/sites/:id/ledger/whatsapp-link` with
+an international `phone` number such as `+919876543210`. Set `BACKEND_SERVER`
+to the deployed HTTPS origin. The generated message contains a random,
+unguessable PDF link that expires after ten minutes. The server stores only a
+hash of its token and disables caching and indexing for the download.
+
+Run the backend integration suite with `npm run test:qa` from
+`spendhike_backend`. It uses a disposable local MongoDB instance and a local
+SMTP test server; it does not send test email externally.

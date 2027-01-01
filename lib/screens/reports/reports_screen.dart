@@ -6,6 +6,9 @@ import '../../services/api_service.dart';
 import '../../services/app_settings.dart';
 import '../../services/data_sync_notifier.dart';
 import '../../config/app_theme.dart';
+import '../../widgets/financial_filter_bar.dart';
+import '../../services/ledger_file_saver.dart';
+import 'site_ledger_screen.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key, this.reportLoader});
@@ -36,13 +39,14 @@ class _ReportsScreenState extends State<ReportsScreen>
     );
     _animController.forward();
     DataSyncNotifier.instance.addListener(_refresh);
+    FinancialFilters.revision.addListener(_refresh);
     _refresh();
   }
 
   void _refresh() {
     if (mounted) {
       setState(() {
-        _reportsFuture = widget.reportLoader?.call() ?? ApiService.getReports();
+        _reportsFuture = widget.reportLoader?.call() ?? ApiService.getReports(siteId: FinancialFilters.siteId, from: FinancialFilters.from, to: FinancialFilters.to);
       });
     }
   }
@@ -52,6 +56,7 @@ class _ReportsScreenState extends State<ReportsScreen>
   @override
   void dispose() {
     DataSyncNotifier.instance.removeListener(_refresh);
+    FinancialFilters.revision.removeListener(_refresh);
     _animController.dispose();
     super.dispose();
   }
@@ -71,6 +76,14 @@ class _ReportsScreenState extends State<ReportsScreen>
                   child: CircularProgressIndicator(color: Color(0xFF0453CD)),
                 ),
               );
+            }
+
+            if (snapshot.hasError) {
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Could not load financial report.'),
+                TextButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+                const FinancialFilterBar(),
+              ]));
             }
 
             final report =
@@ -96,11 +109,13 @@ class _ReportsScreenState extends State<ReportsScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const FinancialFilterBar(),
+                      const SizedBox(height: 16),
                       _buildHeader(context),
                       const SizedBox(height: 24),
                       _buildBentoGrid(context, report),
                       const SizedBox(height: 48),
-                      _buildForecastCard(),
+                      if (report.forecast.isNotEmpty) _buildForecastCard(),
                       const SizedBox(height: 100),
                     ],
                   ),
@@ -155,6 +170,9 @@ class _ReportsScreenState extends State<ReportsScreen>
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SiteLedgerScreen(initialSiteId: FinancialFilters.siteId))),
+              icon: const Icon(Icons.menu_book_outlined), label: const Text('Site Ledger')),
+            OutlinedButton.icon(
               onPressed: () => _downloadReport('PDF'),
               icon: const Icon(
                 Icons.picture_as_pdf,
@@ -192,103 +210,18 @@ class _ReportsScreenState extends State<ReportsScreen>
     );
   }
 
-  void _downloadReport(String format) async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Generating $format report from live API...'),
-        duration: const Duration(seconds: 1),
-      ),
-    );
-
-    final content = await ApiService.downloadReportFile(format);
-    if (!mounted) return;
-
-    if (content != null && content.isNotEmpty) {
-      final colors = AppTheme.of(context);
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                format == 'PDF' ? Icons.picture_as_pdf : Icons.table_view,
-                color: format == 'PDF'
-                    ? const Color(0xFFef4444)
-                    : const Color(0xFF10b981),
-              ),
-              const SizedBox(width: 10),
-              Text('$format Report Ready'),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'File: SpendHike_Financial_Report.${format == 'PDF' ? 'pdf' : 'csv'}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                height: 160,
-                width: double.maxFinite,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colors.border),
-                ),
-                child: SingleChildScrollView(
-                  child: Text(
-                    content,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('$format Report downloaded successfully!'),
-                    backgroundColor: const Color(0xFF10b981),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              icon: const Icon(Icons.download, size: 16),
-              label: const Text('Download File'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to generate report. Please try again.'),
-          backgroundColor: Color(0xFFBA1A1A),
-        ),
-      );
+  Future<void> _downloadReport(String format) async {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Generating $format report...')));
+    try {
+      final bytes = await ApiService.downloadReportBytes(format,
+        siteId: FinancialFilters.siteId, from: FinancialFilters.from, to: FinancialFilters.to);
+      final pdf = format.toLowerCase() == 'pdf';
+      final path = await saveReportFile(bytes,
+        'SpendHike_Financial_Report.${pdf ? 'pdf' : 'csv'}',
+        pdf ? 'application/pdf' : 'text/csv');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report saved: $path')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report download failed: $error')));
     }
   }
 
@@ -420,7 +353,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                 title: _tr('Total Income'),
                 amount: report.totalIncome,
                 amountColor: const Color(0xFF10b981),
-                trendText: '${report.incomeTrend} this period',
+                trendText: report.incomeTrend,
                 trendIcon: Icons.trending_up,
               );
               final expenseBox = _buildStatBox(
@@ -428,7 +361,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                 title: _tr('Total Expenses'),
                 amount: report.totalExpenses,
                 amountColor: const Color(0xFFef4444),
-                trendText: '${report.expenseTrend} this period',
+                trendText: report.expenseTrend,
                 trendIcon: Icons.trending_down,
               );
               if (isWide) {
@@ -447,99 +380,28 @@ class _ReportsScreenState extends State<ReportsScreen>
             },
           ),
           const SizedBox(height: 32),
-          // Trend Chart
-          Container(
-            height: 220,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Stack(
-              children: [
-                // Simulated line chart bars
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                    child: RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _animation,
-                        builder: (_, __) => CustomPaint(
-                          painter: _TrendChartPainter(_animation.value),
-                        ),
-                      ),
-                    ),
+          if (report.monthlyTrend.any((row) => (row['income'] as num? ?? 0) != 0 || (row['expenses'] as num? ?? 0) != 0))
+            Container(
+              height: 220,
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              decoration: BoxDecoration(color: colors.surfaceSubtle, borderRadius: BorderRadius.circular(8)),
+              child: Column(children: [
+                Expanded(child: RepaintBoundary(child: AnimatedBuilder(
+                  animation: _animation,
+                  builder: (_, __) => CustomPaint(
+                    painter: _TrendChartPainter(_animation.value, report.monthlyTrend),
+                    size: Size.infinite,
                   ),
-                ),
-                Positioned(
-                  bottom: 12,
-                  left: 16,
-                  right: 16,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'JAN',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'FEB',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'MAR',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'APR',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'MAY',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'JUN',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                      Text(
-                        'JUL',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ))),
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: report.monthlyTrend.map((row) => Text(
+                    row['month'].toString().substring(5),
+                    style: TextStyle(fontSize: 10, color: colors.textSecondary),
+                  )).toList()),
+              ]),
             ),
-          ),
         ],
       ),
     );
@@ -581,7 +443,7 @@ class _ReportsScreenState extends State<ReportsScreen>
             ),
           ),
           const SizedBox(height: 8),
-          Row(
+          if (trendText.isNotEmpty) Row(
             children: [
               Icon(trendIcon, size: 14, color: amountColor),
               const SizedBox(width: 4),
@@ -1157,26 +1019,6 @@ class _ReportsScreenState extends State<ReportsScreen>
         .join(' ');
   }
 
-  void _showExportSnackBar(String format) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              format == 'PDF' ? Icons.picture_as_pdf : Icons.table_view,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 12),
-            Text('${_tr('Exporting report as')} $format...'),
-          ],
-        ),
-        backgroundColor: const Color(0xFF041627),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
 }
 
 // ─── Chart Data Model ─────────────────────────────────────────────────────────
@@ -1251,13 +1093,20 @@ class _DonutChartPainter extends CustomPainter {
 
 class _TrendChartPainter extends CustomPainter {
   final double animationValue;
+  final List<Map<String, dynamic>> monthlyTrend;
 
-  _TrendChartPainter(this.animationValue);
+  _TrendChartPainter(this.animationValue, this.monthlyTrend);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final incomePoints = [0.55, 0.60, 0.50, 0.70, 0.65, 0.80, 0.75];
-    final expensePoints = [0.40, 0.45, 0.55, 0.45, 0.50, 0.55, 0.60];
+    final maximum = monthlyTrend.fold<double>(0, (max, row) {
+      final income = (row['income'] as num? ?? 0).toDouble();
+      final expenses = (row['expenses'] as num? ?? 0).toDouble();
+      return math.max(max, math.max(income, expenses));
+    });
+    if (maximum == 0 || monthlyTrend.length < 2) return;
+    final incomePoints = monthlyTrend.map((row) => (row['income'] as num? ?? 0).toDouble() / maximum).toList();
+    final expensePoints = monthlyTrend.map((row) => (row['expenses'] as num? ?? 0).toDouble() / maximum).toList();
 
     _drawLine(
       canvas,
@@ -1325,5 +1174,5 @@ class _TrendChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrendChartPainter oldDelegate) =>
-      oldDelegate.animationValue != animationValue;
+      oldDelegate.animationValue != animationValue || oldDelegate.monthlyTrend != monthlyTrend;
 }
